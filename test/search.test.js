@@ -35,24 +35,45 @@ function algolia(hits, extra = {}) {
   return urls;
 }
 
+function pagedAlgolia(hits) {
+  const requests = [];
+  global.fetch = async (url, { signal }) => {
+    const params = new URL(url).searchParams;
+    const offset = Number(params.get("offset"));
+    const limit = Number(params.get("length"));
+    requests.push({ offset, limit, signal });
+    return { ok: true, json: async () => ({ hits: hits.slice(offset, offset + limit), nbHits: hits.length }) };
+  };
+  return requests;
+}
+
 describe("search options", () => {
   it("reads the query and filters, and ignores anything unrecognized", () => {
     const search = parseSearch({ q: "  rust \n lang ", range: "week", sort: "date", points: "50", comments: "10" }, NOW);
-    assert.deepEqual(search, { q: "rust lang", byDate: true, from: NOW - 7 * 86400, to: null, minPoints: 50, minComments: 10 });
+    assert.deepEqual(search, { q: "rust lang", byDate: true, from: NOW - 7 * 86400, before: null, minPoints: 50, minComments: 10 });
     const bad = parseSearch({ q: "x", range: "forever", sort: "random", points: "-5", comments: "abc" }, NOW);
-    assert.deepEqual(bad, { q: "x", byDate: false, from: null, to: null, minPoints: 0, minComments: 0 });
+    assert.deepEqual(bad, { q: "x", byDate: false, from: null, before: null, minPoints: 0, minComments: 0 });
   });
 
-  it("includes the whole last day of a custom range", () => {
+  it("includes the whole last day when an older client sends dates in UTC", () => {
     const search = parseSearch({ q: "x", range: "custom", from: "2020-01-01", to: "2020-01-31" }, NOW);
     assert.equal(search.from, Date.UTC(2020, 0, 1) / 1000);
-    assert.equal(search.to, Date.UTC(2020, 0, 31) / 1000 + 86399);
+    assert.equal(search.before, Date.UTC(2020, 1, 1) / 1000);
   });
 
   it("rejects impossible dates and leaves that side open", () => {
     const search = parseSearch({ q: "x", range: "custom", from: "2020-02-30", to: "tomorrow" }, NOW);
     assert.equal(search.from, null);
-    assert.equal(search.to, null);
+    assert.equal(search.before, null);
+  });
+
+  it("uses the client's local bounds, including an open end and epoch timestamps", () => {
+    const search = parseSearch({ q: "x", range: "custom", from: "1970-01-01", to: "1970-01-01", fromTs: "-3600", beforeTs: "82800" }, NOW);
+    const url = new URL(searchUrl(search, 12, 30));
+    assert.equal(url.searchParams.get("numericFilters"), "created_at_i>=-3600,created_at_i<82800");
+    const beforeOnly = parseSearch({ q: "x", range: "custom", beforeTs: "0" }, NOW);
+    assert.equal(beforeOnly.from, null);
+    assert.equal(beforeOnly.before, 0);
   });
 
   it("asks for stories only, leaving out Show HN and Ask HN", () => {
@@ -92,6 +113,67 @@ describe("GET /api/stories?feed=search", () => {
     assert.equal(res.body.nextOffset, 3);
     assert.equal(res.body.total, 90);
     assert.equal(res.body.hasMore, true);
+  });
+
+  it("excludes untagged Ask HN and Show HN titles while keeping ordinary mentions", async () => {
+    algolia([
+      hit(1, { title: "Ask HN: What works?" }),
+      hit(2, { title: "  show hn: An example" }),
+      hit(3, { title: "A history of Ask HN and Show HN" }),
+    ]);
+    const res = await get(loadHandler(), { q: "HN" });
+    assert.deepEqual(res.body.stories.map(story => story.id), [3]);
+    assert.equal(res.body.nextOffset, 3);
+  });
+
+  it("looks past an excluded page and resumes at the first unused hit", async () => {
+    const excluded = Array.from({ length: 25 }, (_, id) => hit(id + 1, { title: "Ask HN: Example" }));
+    const requests = pagedAlgolia([...excluded, hit(26), hit(27), hit(28)]);
+    const handler = loadHandler();
+    const first = await get(handler, { q: "example", limit: "2" });
+    assert.deepEqual(first.body.stories.map(story => story.id), [26, 27]);
+    assert.equal(first.body.nextOffset, 27);
+    assert.equal(first.body.hasMore, true);
+    assert.deepEqual(requests.map(request => request.offset), [0, 2]);
+    assert.equal(requests[0].signal, requests[1].signal);
+    const next = await get(handler, { q: "example", offset: String(first.body.nextOffset), limit: "2" });
+    assert.deepEqual(next.body.stories.map(story => story.id), [28]);
+    assert.equal(next.body.hasMore, false);
+  });
+
+  it("advances past fully excluded batches up to the search cap", async () => {
+    const excluded = Array.from({ length: 1000 }, (_, id) => hit(id + 1, { title: "Show HN: Example" }));
+    const requests = pagedAlgolia([...excluded, hit(1001)]);
+    const handler = loadHandler();
+    let offset = 0;
+    for (let page = 0; page < 4 && offset < 1000; page += 1) {
+      const res = await get(handler, { q: "example", offset: String(offset), limit: "12" });
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(res.body.stories, []);
+      assert.ok(res.body.nextOffset > offset);
+      offset = res.body.nextOffset;
+      assert.equal(res.body.hasMore, offset < 1000);
+    }
+    assert.equal(offset, 1000);
+    assert.equal(requests.at(-1).offset + requests.at(-1).limit, 1000);
+  });
+
+  it("rejects reversed or invalid bounds before calling Algolia", async () => {
+    const urls = algolia([hit(1)]);
+    const handler = loadHandler();
+    for (const bounds of [
+      { fromTs: "3", beforeTs: "2" },
+      { fromTs: "5", beforeTs: "5" },
+      { fromTs: "" },
+      { beforeTs: "0.5" },
+      { fromTs: "8640000000001" },
+      { from: "2020-02-02", to: "2020-02-01" },
+    ]) {
+      const res = await get(handler, { q: "x", range: "custom", ...bounds });
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.headers["cache-control"], "no-store");
+    }
+    assert.deepEqual(urls, []);
   });
 
   it("stops paging at the last result and at Algolia's limit", async () => {

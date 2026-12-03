@@ -1,11 +1,11 @@
 import "./modules/alert-device.js";
 import { FEED_CACHE } from "./modules/feed-cache.js";
 
-const STATIC_CACHE = "shell-v11";
+const STATIC_CACHE = "shell-v12";
 const STATIC_ASSETS = [
   "/index.html",
-  "/app.js?v=47",
-  "/prefetch.js?v=47",
+  "/app.js?v=48",
+  "/prefetch.js?v=48",
   "/theme-init.js?v=41",
   "/styles.css?v=49",
   "/privacy.html",
@@ -26,23 +26,23 @@ const STATIC_ASSETS = [
   "/modules/alert-device.js",
   "/modules/alert-rules.js",
   "/modules/alerts.js",
-  "/modules/api.js?v=47",
-  "/modules/comments.js?v=47",
+  "/modules/api.js?v=48",
+  "/modules/comments.js?v=48",
   "/modules/config.js",
-  "/modules/feed-cache.js?v=47",
-  "/modules/feed.js?v=47",
+  "/modules/feed-cache.js?v=48",
+  "/modules/feed.js?v=48",
   "/modules/preview-entry.js",
   "/modules/preview.js",
   "/modules/pwa.js",
   "/modules/routing.js",
-  "/modules/search.js",
+  "/modules/search.js?v=48",
   "/modules/sanitize.js?v=41",
   "/modules/saved-store.js",
   "/modules/saved-view.js",
   "/modules/saved.js",
   "/modules/sheet.js",
-  "/modules/story.js?v=47",
-  "/modules/ui.js?v=47",
+  "/modules/story.js?v=48",
+  "/modules/ui.js?v=48",
   "/modules/utils.js",
 ];
 

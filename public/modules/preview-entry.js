@@ -1,4 +1,4 @@
-import { getItem } from "./api.js?v=47";
+import { getItem } from "./api.js?v=48";
 import { isIOS, isStandalone } from "./pwa.js";
 import { closeOpenSheet } from "./sheet.js";
 import { getSafeUrl } from "./utils.js";

@@ -1,8 +1,8 @@
 import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
-import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=47";
+import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=48";
 import {
   SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
-} from "./search.js";
+} from "./search.js?v=48";
 import { escapeHTML } from "./utils.js";
 
 const feedLabels = { best: "Best", top: "Top", new: "New", wsj: "WSJ", saved: "Saved" };
@@ -82,13 +82,14 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
         <div class="search-filters">
           ${field("range", "Date", SEARCH_RANGES)}
           <span class="search-custom" data-search-custom ${search.range === "custom" ? "" : "hidden"}>
-            <label class="search-field">From <input type="date" name="from" value="${escapeHTML(search.from)}" /></label>
-            <label class="search-field">To <input type="date" name="to" value="${escapeHTML(search.to)}" /></label>
+            <label class="search-field">From <input type="date" name="from" value="${escapeHTML(search.from)}" aria-describedby="search-date-error" /></label>
+            <label class="search-field">To <input type="date" name="to" value="${escapeHTML(search.to)}" aria-describedby="search-date-error" /></label>
           </span>
           ${field("sort", "Sort", SEARCH_SORTS)}
           ${field("points", "Points", SEARCH_POINTS)}
           ${field("comments", "Comments", SEARCH_COMMENTS)}
         </div>
+        <p class="status" id="search-date-error" role="alert" hidden></p>
       </form>
     `;
   }
@@ -106,8 +107,19 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
 
   function wireSearchForm(form) {
     const custom = form.querySelector("[data-search-custom]");
+    const dateError = form.querySelector("#search-date-error");
+    const showDateError = (message = "") => {
+      dateError.hidden = !message;
+      dateError.textContent = message;
+      if (message) form.elements.to.setAttribute("aria-invalid", "true");
+      else form.elements.to.removeAttribute("aria-invalid");
+    };
     const run = () => {
-      setSearch(Object.fromEntries(new FormData(form)));
+      if (!setSearch(Object.fromEntries(new FormData(form)))) {
+        showDateError("From must be on or before To.");
+        return;
+      }
+      showDateError();
       setFeed(FEED_SEARCH);
     };
     form.addEventListener("submit", (event) => {
@@ -116,6 +128,8 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     });
     form.addEventListener("change", (event) => {
       if (event.target.name === "range") custom.hidden = event.target.value !== "custom";
+      const { from, to } = form.elements;
+      if (custom.hidden || !from.value || !to.value || from.value <= to.value) showDateError();
       // A filter changes the results only once there is a query, and custom dates once they are chosen.
       if (!form.elements.q.value.trim() || event.target.name === "q") return;
       if (event.target.name === "range" && event.target.value === "custom") return;
@@ -131,6 +145,7 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
       event.preventDefault();
       setSearch({ q: event.currentTarget.elements.q.value });
       setFeed(FEED_SEARCH);
+      app.querySelector("[data-search-form] .search-input")?.focus({ preventScroll: true });
     });
 
     root.querySelector("[data-wsj-views]")?.addEventListener("click", (event) => {

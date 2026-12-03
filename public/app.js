@@ -4,10 +4,10 @@ import { wireNotificationStories, wirePreview } from "./modules/preview-entry.js
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=47";
-import { createUI } from "./modules/ui.js?v=47";
-import { createFeedView } from "./modules/feed.js?v=47";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=47";
+import { normalizeTab } from "./modules/feed-cache.js?v=48";
+import { createUI } from "./modules/ui.js?v=48";
+import { createFeedView } from "./modules/feed.js?v=48";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=48";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -106,7 +106,10 @@ function handleSearchShortcut(event) {
   event.preventDefault();
   const input = app.querySelector(".search-input");
   if (input) input.focus();
-  else applyFeed(FEED_SEARCH);
+  else {
+    applyFeed(FEED_SEARCH);
+    app.querySelector(".search-input")?.focus({ preventScroll: true });
+  }
 }
 
 function handlePageShow(event) {
@@ -146,7 +149,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=47").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=48").catch((error) => {
     storyModule = null;
     throw error;
   });
@@ -173,10 +176,10 @@ async function renderRoute(route = parseRoute(), { scrollTop, fresh = false } = 
   abortCurrentViewLoad();
   if (route.type === "list" && feed.resumeList()) return;
   feed.teardownListSelection();
-  app.dataset.view = "";
-  app.innerHTML = "";
 
   if (route.type === "story") {
+    app.dataset.view = "";
+    app.innerHTML = "";
     if (!navigator.onLine) {
       app.dataset.view = "story";
       app.innerHTML = `

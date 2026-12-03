@@ -1,7 +1,7 @@
 import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
-import { hasSearch } from "./search.js";
-import { getStories, getRecentStories, getItem } from "./api.js?v=47";
-import { tabId } from "./feed-cache.js?v=47";
+import { hasSearch } from "./search.js?v=48";
+import { getStories, getRecentStories, getItem } from "./api.js?v=48";
+import { tabId } from "./feed-cache.js?v=48";
 import { touchInput } from "./pwa.js";
 import { navigateTo } from "./routing.js";
 import { escapeHTML, getDomain, getSafeUrl, timeAgo, createElementFromHTML, isAbortError, isInteractiveTarget } from "./utils.js";
@@ -512,44 +512,56 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
 
     try {
       app.dataset.view = "list";
-      app.innerHTML = `
-        <section class="list-pane">
-          ${topbar()}
-          <div id="feed-panel" role="tabpanel" ${feedName === FEED_SEARCH ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`} aria-busy="true">
-            <div class="pull-indicator" aria-hidden="true"></div>
-            ${wsjSwitch()}
-            ${searchBar()}
-            ${searchForm()}
-            <div class="feed-update"><button class="btn" type="button" data-feed-update hidden></button></div>
-            <ul class="story-list" role="list"></ul>
-            <p class="status" data-list-status hidden></p>
-            <button class="btn" type="button" data-list-retry hidden>Retry loading stories</button>
-            <div data-list-sentinel aria-hidden="true"></div>
-          </div>
-        </section>
+      const results = `
+        <div class="feed-update"><button class="btn" type="button" data-feed-update hidden></button></div>
+        <ul class="story-list" role="list"></ul>
+        <p class="status" data-list-status hidden></p>
+        <button class="btn" type="button" data-list-retry hidden>Retry loading stories</button>
+        <div data-list-sentinel aria-hidden="true"></div>
       `;
-      wireFeedToggleButtons();
+      const searchResults = feedName === FEED_SEARCH ? app.querySelector("[data-search-results]") : null;
+      if (searchResults) {
+        // Keep the active control, including the segment of a native date field.
+        searchResults.innerHTML = results;
+      } else {
+        app.innerHTML = `
+          <section class="list-pane">
+            ${topbar()}
+            <div id="feed-panel" role="tabpanel" ${feedName === FEED_SEARCH ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`}>
+              <div class="pull-indicator" aria-hidden="true"></div>
+              ${wsjSwitch()}
+              ${searchBar()}
+              ${searchForm()}
+              ${feedName === FEED_SEARCH ? `<div data-search-results>${results}</div>` : results}
+            </div>
+          </section>
+        `;
+        wireFeedToggleButtons();
+      }
 
       const panel = app.querySelector("#feed-panel");
+      const busyArea = app.querySelector("[data-search-results]") || panel;
       const updateButton = app.querySelector("[data-feed-update]");
       const listEl = app.querySelector(".story-list");
       const listStatus = app.querySelector("[data-list-status]");
-      const setSearchStatus = (message) => {
-        listStatus.hidden = false;
-        listStatus.textContent = message;
-      };
       const retryPageButton = app.querySelector("[data-list-retry]");
       const sentinel = app.querySelector("[data-list-sentinel]");
       if (!listEl || !listStatus || !sentinel) {
         return;
       }
+      busyArea.setAttribute("aria-busy", "true");
+
+      const setListStatus = (value = "") => {
+        const next = (value || "").trim();
+        listStatus.hidden = !next;
+        listStatus.textContent = next;
+      };
 
       // Nothing to look up until the first search.
       if (feedName === FEED_SEARCH && !hasSearch()) {
         activeList = { controller, pane: app.firstElementChild, lookup: () => null, canPark: () => false };
-        panel.removeAttribute("aria-busy");
-        setSearchStatus("Search Hacker News stories from any date. Show HN and Ask HN are left out.");
-        app.querySelector(".search-input")?.focus({ preventScroll: true });
+        busyArea.removeAttribute("aria-busy");
+        setListStatus("Search Hacker News stories from any date. Show HN and Ask HN are left out.");
         return;
       }
 
@@ -572,12 +584,6 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
         }
       }
       saved.events.addEventListener("change", refreshRowActions, { signal: controller.signal });
-
-      const setListStatus = (value = "") => {
-        const next = (value || "").trim();
-        listStatus.hidden = !next;
-        listStatus.textContent = next;
-      };
 
       const replaceRow = (sourceRow, html) => {
         // A parked list is detached, so check the list instead of the document.
@@ -786,7 +792,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
           finishRestoringScroll();
           refreshRowActions();
           requestNextBatchIfNeeded();
-          if (Date.now() - checkedAt >= LIST_VISIBLE_REFRESH_AFTER_MS) void refresh();
+          if (feedName !== FEED_SEARCH && Date.now() - checkedAt >= LIST_VISIBLE_REFRESH_AFTER_MS) void refresh();
         },
       };
 
@@ -903,12 +909,6 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
             : batchStart + batchLimit;
           hasMore = Boolean(page.hasMore);
 
-          if (!fetchedStories.length && !hasMore) {
-            teardownInfiniteLoading();
-            setListStatus(batchStart === 0 ? (feedName === FEED_SEARCH ? "No stories match this search." : "No stories available.") : "");
-            return;
-          }
-
           const batchStories = fetchedStories.filter((story) => {
             const storyId = Number(story?.id);
             if (!Number.isFinite(storyId)) {
@@ -921,12 +921,11 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
             return true;
           });
 
-          // Empty filtered page but more IDs remain — keep scrolling.
           if (!batchStories.length) {
-            if (!hasMore) {
-              teardownInfiniteLoading();
-            }
-            setListStatus("");
+            if (hasMore) return;
+            teardownInfiniteLoading();
+            const emptyMessage = feedName === FEED_SEARCH ? "No stories match this search." : "No stories available.";
+            setListStatus(seenStoryIds.size ? "" : emptyMessage);
             return;
           }
 
@@ -989,7 +988,8 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
       wireInfiniteLoading();
 
       await loadNextBatch().catch(handleBackgroundLoadError);
-      panel.removeAttribute("aria-busy");
+      if (!isCurrentView(controller) || controller.signal.aborted) return;
+      busyArea.removeAttribute("aria-busy");
 
       // A saved position can be below the first page. Use the normal pager to
       // reach it, yielding to the user if they start scrolling while it loads.

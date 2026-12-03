@@ -94,6 +94,22 @@ test("a discussion opened over a half-loaded list can still load more after goin
   await expect(rows(page)).toHaveCount(42);
 });
 
+test("returning from a discussion refreshes an older regular feed", async ({ page }) => {
+  const feed = await mockFeeds(page);
+  await page.goto("/");
+  await expect(rows(page)).toHaveCount(12);
+  await page.evaluate(() => { location.hash = "/item/101"; });
+  await expect(page.locator(".comment")).toBeVisible();
+  feed.shift = 2;
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+  });
+  await page.goBack();
+  await expect(rows(page).first()).toContainText("best story 98");
+  expect(feed.requests.map(({ offset }) => offset)).toEqual([0, 0]);
+});
+
 test("a page request interrupted by a discussion is retried after going back", async ({ page }) => {
   const feed = await mockFeeds(page);
   await page.goto("/");

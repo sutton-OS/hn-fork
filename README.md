@@ -114,6 +114,8 @@ The magnifier in the top bar (or `/`) opens Search. It finds stories from any da
 
 `GET /api/stories?feed=search&q=…&range=…&from=…&to=…&sort=…&points=…&comments=…&offset=…&limit=…` serves it from the stories function, so the browser still talks only to HNx. The server validates every option, asks Algolia for stories only, and returns the same page shape as the feeds. Algolia pages stop at 1,000 results. Each client IP gets 30 searches a minute per instance. Responses are not cached by the CDN, the service worker, or the feed cache, and the query and filters live only in memory for the page. Algolia sees the query from the HNx server, never the reader's address.
 
+Custom dates follow the reader’s local calendar. The app sends optional `fromTs` and `beforeTs` bounds in Unix seconds. Results include the start of the first day and stop before the start of the day after the last. Clients that only send `from` and `to` use UTC dates.
+
 ## Saved and offline
 
 Use the bookmark button on a feed story and open it from **Saved**. After the service worker installs, recently visited feed pages and saved copies are available offline. Saved text and images live in IndexedDB. Removing a bookmark deletes its copy. The Saved footer shows the browser’s estimated storage usage for the HNx origin.
