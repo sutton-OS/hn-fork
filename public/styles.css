@@ -11,7 +11,7 @@
   --text-3: #6b6760;
   --accent: #e0a458;
   --font-sans: "Geist", "Inter Tight", system-ui, sans-serif;
-  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: "OpenMono", "JetBrains Mono", ui-monospace, monospace;
   --radius: 12px;
   --page-max: 768px;
   --page-padding: 24px;
@@ -62,9 +62,30 @@
 }
 
 @font-face {
-  font-family: "Geist Mono";
-  src: url("./fonts/GeistMono-1.9.2-Variable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-1.001-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-1.001-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-1.001-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-1.001-Bold.woff2") format("woff2");
+  font-weight: 700;
   font-display: optional;
 }
 

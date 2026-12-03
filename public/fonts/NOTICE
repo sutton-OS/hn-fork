@@ -1,6 +1,16 @@
 Fonts bundled with HNx
 
-Geist and Geist Mono (variable)
+Geist (variable)
   From the geist 1.9.2 npm package
   Licensed under the SIL Open Font License, Version 1.1 (Geist-LICENSE.txt)
   Source: https://www.npmjs.com/package/geist/v/1.9.2
+
+OpenMono 1.001 (Regular, Medium, SemiBold, Bold)
+  Licensed under the SIL Open Font License, Version 1.1 (OpenMono-LICENSE.txt)
+  Source: OpenMono-{Regular,Medium,SemiBold,Bold}.ttf, version 1.001, build
+    2026-11-27, vendor ID ANOM (Anomaly), derived from Iosevka by Renzhi Li
+  Subset and converted to WOFF2 with fontTools:
+    pyftsubset OpenMono-<Weight>.ttf --flavor=woff2 \
+      --layout-features=kern,liga,calt,ccmp,locl,mark,mkmk \
+      --unicodes=U+0000-024F,U+0259,U+02B0-02FF,U+0300-036F,U+0370-03FF,U+0400-04FF,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2122,U+2190-2199,U+2212,U+2215,U+2500-257F,U+FEFF,U+FFFD \
+      --output-file=OpenMono-1.001-<Weight>.woff2
