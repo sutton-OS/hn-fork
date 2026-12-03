@@ -1,13 +1,13 @@
 import "./modules/alert-device.js";
 import { FEED_CACHE } from "./modules/feed-cache.js";
 
-const STATIC_CACHE = "shell-v9";
+const STATIC_CACHE = "shell-v10";
 const STATIC_ASSETS = [
   "/index.html",
   "/app.js?v=46",
   "/prefetch.js?v=46",
   "/theme-init.js?v=41",
-  "/styles.css?v=47",
+  "/styles.css?v=48",
   "/privacy.html",
   "/manifest.webmanifest",
   "/maskable-512x512.png",
@@ -18,7 +18,10 @@ const STATIC_ASSETS = [
   "/android-chrome-192x192.png",
   "/android-chrome-512x512.png",
   "/fonts/Geist-1.9.2-Variable.woff2",
-  "/fonts/GeistMono-1.9.2-Variable.woff2",
+  "/fonts/OpenMono-1.001-Regular.woff2",
+  "/fonts/OpenMono-1.001-Medium.woff2",
+  "/fonts/OpenMono-1.001-SemiBold.woff2",
+  "/fonts/OpenMono-1.001-Bold.woff2",
   "/vendor/dompurify-3.5.0.es.mjs",
   "/modules/alert-device.js",
   "/modules/alert-rules.js",
