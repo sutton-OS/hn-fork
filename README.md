@@ -7,7 +7,7 @@ Lightweight vanilla JS/CSS Hacker News client, built with a privacy-first browse
 - **No accounts, cookies, analytics, or ads**
 - **Optional push alerts** use a per-browser subscription and server-side rules that can be deleted from the Alerts panel
 - **Self-hosted fonts** (no Google Fonts)
-- **Browser → first party only** for HN and WSJ data (`/api/*`)
+- **Browser → first party only** for HN, WSJ, and search data (`/api/*`)
 - **Publisher favicons** in the full app come from Google’s favicon service with no referrer
 - **Vendored DOMPurify** for comment/HTML sanitization (no CDN)
 - **Strict security headers** (CSP, HSTS, Referrer-Policy, Permissions-Policy, COOP/CORP)
@@ -108,6 +108,12 @@ WSJ shares the stories function because the Vercel Hobby plan allows 12 function
 
 WSJ stories have negative IDs so they cannot be taken for Hacker News items. Their headlines open wsj.com directly. They have no discussion, preview, or bookmark, and alerts and the plain and classic readers do not include them.
 
+## Search
+
+The magnifier in the top bar (or `/`) opens Search. It finds stories from any date, using the free [Algolia Hacker News Search](https://hn.algolia.com/api) index. Comments, Show HN, and Ask HN are left out. Filters cover date (past day, week, month, year, or custom dates), sort (relevance or newest), minimum points, and minimum comments. Rows show points, comments, and the full date for stories more than 30 days old.
+
+`GET /api/stories?feed=search&q=…&range=…&from=…&to=…&sort=…&points=…&comments=…&offset=…&limit=…` serves it from the stories function, so the browser still talks only to HNx. The server validates every option, asks Algolia for stories only, and returns the same page shape as the feeds. Algolia pages stop at 1,000 results. Each client IP gets 30 searches a minute per instance. Responses are not cached by the CDN, the service worker, or the feed cache, and the query and filters live only in memory for the page. Algolia sees the query from the HNx server, never the reader's address.
+
 ## Saved and offline
 
 Use the bookmark button on a feed story and open it from **Saved**. After the service worker installs, recently visited feed pages and saved copies are available offline. Saved text and images live in IndexedDB. Removing a bookmark deletes its copy. The Saved footer shows the browser’s estimated storage usage for the HNx origin.
@@ -166,6 +172,7 @@ Known media and file extensions use native links. For extensionless files discov
 
 **Anywhere (modern app)**
 
+- `/` — open Search, or focus its query box
 - Double-tap `H` — open classic 90s HTML skin for the current feed/item
 
 Shortcuts leave focused links, buttons, form fields, and editable content to their native keyboard behavior.

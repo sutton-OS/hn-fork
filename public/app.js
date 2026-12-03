@@ -1,13 +1,13 @@
-import { FEED_BEST, FEED_SAVED, LIST_VISIBLE_REFRESH_AFTER_MS } from "./modules/config.js";
+import { FEED_BEST, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./modules/config.js";
 import { normalizeFeed, isInteractiveTarget } from "./modules/utils.js";
 import { wireNotificationStories, wirePreview } from "./modules/preview-entry.js";
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=46";
-import { createUI } from "./modules/ui.js?v=46";
-import { createFeedView } from "./modules/feed.js?v=46";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=46";
+import { normalizeTab } from "./modules/feed-cache.js?v=47";
+import { createUI } from "./modules/ui.js?v=47";
+import { createFeedView } from "./modules/feed.js?v=47";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=47";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -98,6 +98,17 @@ function handleClassicSkinShortcut(event) {
   }, DOUBLE_H_MS);
 }
 
+// "/" opens Search, as it does on Hacker News clients and most other sites.
+function handleSearchShortcut(event) {
+  if (event.key !== "/" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (document.body.classList.contains("preview-open") || savedView.dialog.open || isInteractiveTarget(event.target)) return;
+  if (app.dataset.view !== "list" || currentFeed === FEED_SAVED) return;
+  event.preventDefault();
+  const input = app.querySelector(".search-input");
+  if (input) input.focus();
+  else applyFeed(FEED_SEARCH);
+}
+
 function handlePageShow(event) {
   if (event.persisted) {
     refreshQuietly();
@@ -121,7 +132,7 @@ function handleVisibilityChange() {
 
 function canRefreshList() {
   return !document.body.classList.contains("preview-open") && app.dataset.view === "list" &&
-    currentFeed !== FEED_SAVED && navigator.onLine && !savedView.dialog.open;
+    currentFeed !== FEED_SAVED && currentFeed !== FEED_SEARCH && navigator.onLine && !savedView.dialog.open;
 }
 
 // Coming back to the page must not lose the reader's place.
@@ -135,7 +146,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=46").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=47").catch((error) => {
     storyModule = null;
     throw error;
   });
@@ -248,6 +259,7 @@ window.addEventListener("hashchange", handleRouteChange);
 window.addEventListener("pageshow", handlePageShow);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 document.addEventListener("keydown", handleClassicSkinShortcut, true);
+document.addEventListener("keydown", handleSearchShortcut);
 document.addEventListener("click", guardOnlineAction);
 document.addEventListener("auxclick", guardOnlineAction);
 window.addEventListener("online", updateConnectivity);

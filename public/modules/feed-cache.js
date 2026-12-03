@@ -1,5 +1,6 @@
-import { FEED_SAVED, STORIES_ENDPOINT } from "./config.js";
+import { FEED_SAVED, FEED_SEARCH, STORIES_ENDPOINT } from "./config.js";
 import { normalizeFeed } from "./utils.js";
+import { searchQuery } from "./search.js";
 
 export const FEED_CACHE = "hnx-feed-v1";
 /** Wall Street Journal headlines. Not a Hacker News feed, so it has no scores or discussions. */
@@ -11,7 +12,7 @@ const STORED_AT = "x-hnx-stored";
 
 /** A tab name the app can show, or the default feed. */
 export function normalizeTab(feed) {
-  return feed === FEED_SAVED || isWsjFeed(feed) ? feed : normalizeFeed(feed);
+  return feed === FEED_SAVED || feed === FEED_SEARCH || isWsjFeed(feed) ? feed : normalizeFeed(feed);
 }
 
 export function isWsjFeed(feed) {
@@ -24,6 +25,8 @@ export function tabId(feed) {
 }
 
 export function feedPageUrl(feed, offset, limit) {
+  // Search results are not stored, because the same address can mean a different search later.
+  if (feed === FEED_SEARCH) return `${STORIES_ENDPOINT}?feed=${FEED_SEARCH}&offset=${offset}&limit=${limit}&${searchQuery()}`;
   return `${STORIES_ENDPOINT}?feed=${isWsjFeed(feed) ? feed : normalizeFeed(feed)}&offset=${offset}&limit=${limit}`;
 }
 

@@ -1,6 +1,7 @@
-import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
-import { getStories, getRecentStories, getItem } from "./api.js?v=46";
-import { tabId } from "./feed-cache.js?v=46";
+import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
+import { hasSearch } from "./search.js";
+import { getStories, getRecentStories, getItem } from "./api.js?v=47";
+import { tabId } from "./feed-cache.js?v=47";
 import { touchInput } from "./pwa.js";
 import { navigateTo } from "./routing.js";
 import { escapeHTML, getDomain, getSafeUrl, timeAgo, createElementFromHTML, isAbortError, isInteractiveTarget } from "./utils.js";
@@ -16,7 +17,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
   /** The list on screen, and the list kept intact behind an open discussion. */
   let activeList = null;
   let parkedList = null;
-  const { topbar, wireFeedToggleButtons, wsjSwitch } = ui;
+  const { topbar, wireFeedToggleButtons, wsjSwitch, searchForm, searchBar } = ui;
 
   function setSelectedStoryElement(storyEl) {
     if (!storyEl) {
@@ -514,9 +515,11 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
       app.innerHTML = `
         <section class="list-pane">
           ${topbar()}
-          <div id="feed-panel" role="tabpanel" aria-labelledby="${tabId(getCurrentFeed())}" aria-busy="true">
+          <div id="feed-panel" role="tabpanel" ${feedName === FEED_SEARCH ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`} aria-busy="true">
             <div class="pull-indicator" aria-hidden="true"></div>
             ${wsjSwitch()}
+            ${searchBar()}
+            ${searchForm()}
             <div class="feed-update"><button class="btn" type="button" data-feed-update hidden></button></div>
             <ul class="story-list" role="list"></ul>
             <p class="status" data-list-status hidden></p>
@@ -531,9 +534,22 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
       const updateButton = app.querySelector("[data-feed-update]");
       const listEl = app.querySelector(".story-list");
       const listStatus = app.querySelector("[data-list-status]");
+      const setSearchStatus = (message) => {
+        listStatus.hidden = false;
+        listStatus.textContent = message;
+      };
       const retryPageButton = app.querySelector("[data-list-retry]");
       const sentinel = app.querySelector("[data-list-sentinel]");
       if (!listEl || !listStatus || !sentinel) {
+        return;
+      }
+
+      // Nothing to look up until the first search.
+      if (feedName === FEED_SEARCH && !hasSearch()) {
+        activeList = { controller, pane: app.firstElementChild, lookup: () => null, canPark: () => false };
+        panel.removeAttribute("aria-busy");
+        setSearchStatus("Search Hacker News stories from any date. Show HN and Ask HN are left out.");
+        app.querySelector(".search-input")?.focus({ preventScroll: true });
         return;
       }
 
@@ -889,7 +905,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
 
           if (!fetchedStories.length && !hasMore) {
             teardownInfiniteLoading();
-            setListStatus(batchStart === 0 ? "No stories available." : "");
+            setListStatus(batchStart === 0 ? (feedName === FEED_SEARCH ? "No stories match this search." : "No stories available.") : "");
             return;
           }
 
@@ -1014,7 +1030,12 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
   }
 
   function storyAge(story) {
-    return `${timeAgo(story.hnTime ?? story.time)} ago`;
+    const time = story.hnTime ?? story.time;
+    // Search reaches back years, where "9y ago" is too vague to tell stories apart.
+    if (getCurrentFeed() === FEED_SEARCH && time && Date.now() / 1000 - time > 30 * 86400) {
+      return new Date(time * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    }
+    return `${timeAgo(time)} ago`;
   }
 
   function renderStoryRow(story, index, { savedRow = false } = {}) {
@@ -1035,6 +1056,9 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
     const section = savedRow ? "" : story.section || "";
     const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
     const age = storyAge(story);
+    // Search results show how much a story drew, since the filters work on it.
+    const showCounts = !savedRow && !section && getCurrentFeed() === FEED_SEARCH &&
+      Number.isFinite(story.points) && Number.isFinite(story.comments);
     const titleContent = `
       <a
         href="${escapedStoryUrl}"
@@ -1057,11 +1081,12 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
               </span>`}
               <span class="domain">${escapeHTML(domain)}</span>
             </span>
+            ${showCounts ? `<span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> ${story.points} points</span>` : ""}
             <span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> <span data-story-age>${age}</span></span>
             <span class="meta-part">
               <span class="meta-divider" aria-hidden="true">·</span>
               ${section ? `<span>${escapeHTML(section)}</span>`
-                : `<a class="story-comments-link" href="${escapeHTML(discussionPath)}" data-online-link aria-label="comments on ${storyTitle}">comments</a>`}
+                : `<a class="story-comments-link" href="${escapeHTML(discussionPath)}" data-online-link aria-label="comments on ${storyTitle}">${showCounts ? `${story.comments} comments` : "comments"}</a>`}
             </span>
           </div>
           ${section ? "" : `<div class="story-save-actions">

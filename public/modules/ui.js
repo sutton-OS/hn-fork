@@ -1,5 +1,9 @@
-import { FEEDS, FEED_SAVED } from "./config.js";
-import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=46";
+import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
+import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=47";
+import {
+  SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
+} from "./search.js";
+import { escapeHTML } from "./utils.js";
 
 const feedLabels = { best: "Best", top: "Top", new: "New", wsj: "WSJ", saved: "Saved" };
 
@@ -37,7 +41,7 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
         aria-controls="feed-panel"
         ${isWsj ? 'aria-label="WSJ, Wall Street Journal"' : ""}
         aria-selected="${isActive}"
-        tabindex="${isActive ? 0 : -1}"
+        tabindex="${isActive || (feed === FEEDS[0] && getCurrentFeed() === FEED_SEARCH) ? 0 : -1}"
       >${feedLabels[feed]}${feed === FEED_SAVED ? ` <span class="saved-count" data-saved-count>${saved.count()}</span>` : ""}</button>
     `;
   }
@@ -55,7 +59,80 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     `;
   }
 
+  const options = (choices, selected) => choices.map(([value, label]) =>
+    `<option value="${value}"${String(value) === String(selected) ? " selected" : ""}>${label}</option>`).join("");
+
+  /** The query box and filters, shown above the list on the Search view. */
+  function searchForm() {
+    if (getCurrentFeed() !== FEED_SEARCH) return "";
+    const search = getSearch();
+    const field = (name, label, choices) => `
+      <label class="search-field">${label}
+        <select name="${name}">${options(choices, search[name])}</select>
+      </label>
+    `;
+    return `
+      <form class="search-form" role="search" data-search-form>
+        <div class="search-row">
+          <input class="search-input" type="search" name="q" value="${escapeHTML(search.q)}" maxlength="200"
+            placeholder="Search stories from any date" aria-label="Search stories"
+            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+          <button class="btn" type="submit">Search</button>
+        </div>
+        <div class="search-filters">
+          ${field("range", "Date", SEARCH_RANGES)}
+          <span class="search-custom" data-search-custom ${search.range === "custom" ? "" : "hidden"}>
+            <label class="search-field">From <input type="date" name="from" value="${escapeHTML(search.from)}" /></label>
+            <label class="search-field">To <input type="date" name="to" value="${escapeHTML(search.to)}" /></label>
+          </span>
+          ${field("sort", "Sort", SEARCH_SORTS)}
+          ${field("points", "Points", SEARCH_POINTS)}
+          ${field("comments", "Comments", SEARCH_COMMENTS)}
+        </div>
+      </form>
+    `;
+  }
+
+  /** A query box above the Best, Top and New lists. Search itself has the full form. */
+  function searchBar() {
+    if (!FEEDS.includes(getCurrentFeed())) return "";
+    return `
+      <form class="search-bar" role="search" data-search-bar>
+        <input class="search-input" type="search" name="q" maxlength="200" placeholder="Search stories from any date"
+          aria-label="Search stories" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+      </form>
+    `;
+  }
+
+  function wireSearchForm(form) {
+    const custom = form.querySelector("[data-search-custom]");
+    const run = () => {
+      setSearch(Object.fromEntries(new FormData(form)));
+      setFeed(FEED_SEARCH);
+    };
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      run();
+    });
+    form.addEventListener("change", (event) => {
+      if (event.target.name === "range") custom.hidden = event.target.value !== "custom";
+      // A filter changes the results only once there is a query, and custom dates once they are chosen.
+      if (!form.elements.q.value.trim() || event.target.name === "q") return;
+      if (event.target.name === "range" && event.target.value === "custom") return;
+      run();
+    });
+  }
+
   function wireFeedToggleButtons(root = app) {
+    const form = root.querySelector("[data-search-form]");
+    if (form) wireSearchForm(form);
+    // Enter with nothing typed still opens Search, to reach its filters.
+    root.querySelector("[data-search-bar]")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      setSearch({ q: event.currentTarget.elements.q.value });
+      setFeed(FEED_SEARCH);
+    });
+
     root.querySelector("[data-wsj-views]")?.addEventListener("click", (event) => {
       const view = event.target.closest("[data-wsj-view]");
       if (!view || view.dataset.wsjView === getCurrentFeed()) return;
@@ -106,7 +183,8 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
 
     picker.addEventListener("focusout", (event) => {
       if (picker.contains(event.relatedTarget)) return;
-      const selectedTab = picker.querySelector('[aria-selected="true"]');
+      // The Search view has no selected tab, so the first one stays reachable.
+      const selectedTab = picker.querySelector('[aria-selected="true"]') || picker.querySelector("[role=tab]");
       event.target.tabIndex = -1;
       selectedTab.tabIndex = 0;
     });
@@ -150,5 +228,5 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     `;
   }
 
-  return { wireFeedToggleButtons, topbar, wsjSwitch };
+  return { wireFeedToggleButtons, topbar, wsjSwitch, searchForm, searchBar };
 }
