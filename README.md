@@ -110,7 +110,7 @@ WSJ stories have negative IDs so they cannot be taken for Hacker News items. The
 
 ## Search
 
-The magnifier in the top bar (or `/`) opens Search. It finds stories from any date, using the free [Algolia Hacker News Search](https://hn.algolia.com/api) index. Comments, Show HN, and Ask HN are left out. Filters cover date (past day, week, month, year, or custom dates), sort (relevance or newest), minimum points, and minimum comments. Rows show points, comments, and the full date for stories more than 30 days old.
+On Best, Top, or New, tap the magnifier next to the alerts bell or press `/` to reveal the search bar. Search finds stories from any date, using the free [Algolia Hacker News Search](https://hn.algolia.com/api) index. Comments, Show HN, and Ask HN are left out. Filters cover date (past day, week, month, year, or custom dates), sort (relevance or newest), minimum points, and minimum comments. Rows show points, comments, and the full date for stories more than 30 days old.
 
 `GET /api/stories?feed=search&q=…&range=…&from=…&to=…&sort=…&points=…&comments=…&offset=…&limit=…` serves it from the stories function, so the browser still talks only to HNx. The server validates every option, asks Algolia for stories only, and returns the same page shape as the feeds. Algolia pages stop at 1,000 results. Each client IP gets 30 searches a minute per instance. Responses are not cached by the CDN, the service worker, or the feed cache, and the query and filters live only in memory for the page. Algolia sees the query from the HNx server, never the reader's address.
 

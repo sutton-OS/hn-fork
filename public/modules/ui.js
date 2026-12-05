@@ -1,8 +1,8 @@
 import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
-import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=48";
+import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=49";
 import {
   SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
-} from "./search.js?v=48";
+} from "./search.js?v=49";
 import { escapeHTML } from "./utils.js";
 
 const feedLabels = { best: "Best", top: "Top", new: "New", wsj: "WSJ", saved: "Saved" };
@@ -94,15 +94,15 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     `;
   }
 
-  /** A query box above the Best, Top and New lists. Search itself has the full form. */
-  function searchBar() {
-    if (!FEEDS.includes(getCurrentFeed())) return "";
-    return `
-      <form class="search-bar" role="search" data-search-bar>
-        <input class="search-input" type="search" name="q" maxlength="200" placeholder="Search stories from any date"
-          aria-label="Search stories" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
-      </form>
-    `;
+  function toggleSearchBar(open) {
+    const toggle = app.querySelector("[data-search-toggle]");
+    const bar = app.querySelector("[data-search-bar]");
+    if (!toggle || !bar) return false;
+    const expanded = open ?? bar.hidden;
+    toggle.setAttribute("aria-expanded", String(expanded));
+    bar.hidden = !expanded;
+    (expanded ? bar.elements.q : toggle).focus({ preventScroll: true });
+    return true;
   }
 
   function wireSearchForm(form) {
@@ -140,8 +140,15 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
   function wireFeedToggleButtons(root = app) {
     const form = root.querySelector("[data-search-form]");
     if (form) wireSearchForm(form);
+    const bar = root.querySelector("[data-search-bar]");
+    root.querySelector("[data-search-toggle]")?.addEventListener("click", () => toggleSearchBar());
+    bar?.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      toggleSearchBar(false);
+    });
     // Enter with nothing typed still opens Search, to reach its filters.
-    root.querySelector("[data-search-bar]")?.addEventListener("submit", (event) => {
+    bar?.addEventListener("submit", (event) => {
       event.preventDefault();
       setSearch({ q: event.currentTarget.elements.q.value });
       setFeed(FEED_SEARCH);
@@ -206,6 +213,7 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
   }
 
   function topbar(content = "") {
+    const hasSearchBar = !content.trim() && FEEDS.includes(getCurrentFeed());
     const leftContent = content.trim() || `
       <div class="feed-picker" role="tablist" aria-label="Story feed" data-feed-picker>
         ${[...FEEDS, FEED_WSJ, FEED_SAVED].map(getFeedTab).join("")}
@@ -213,9 +221,19 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     `;
 
     return `
-      <header class="topbar">
+      <header class="topbar${hasSearchBar ? " topbar-searchable" : ""}">
         <div class="topbar-start">${leftContent}</div>
         <div class="topbar-actions">
+          ${hasSearchBar ? `
+            <button class="search-toggle" type="button" aria-label="Search" aria-expanded="false"
+              aria-controls="feed-search-bar" data-search-toggle>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m15.1 15.1 4.4 4.4" />
+              </svg>
+            </button>
+          ` : ""}
           <button class="alerts-toggle" type="button" aria-label="Alerts" aria-haspopup="dialog" data-alerts>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -239,9 +257,15 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
             </svg>
           </button>
         </div>
+        ${hasSearchBar ? `
+          <form class="search-bar" id="feed-search-bar" role="search" data-search-bar hidden>
+            <input class="search-input" type="search" name="q" maxlength="200" placeholder="Search stories from any date"
+              aria-label="Search stories" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+          </form>
+        ` : ""}
       </header>
     `;
   }
 
-  return { wireFeedToggleButtons, topbar, wsjSwitch, searchForm, searchBar };
+  return { wireFeedToggleButtons, topbar, wsjSwitch, searchForm, toggleSearchBar };
 }

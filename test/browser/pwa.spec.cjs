@@ -59,7 +59,7 @@ test.describe("PWA installation", () => {
     }
     expect((await page.request.get("/sw.js")).headers()["cache-control"]).toBe("no-cache");
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js$/);
-    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v12"]);
+    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v13"]);
     if (browserName === "chromium") {
       const devtools = await page.context().newCDPSession(page);
       expect((await devtools.send("Page.getAppManifest")).errors).toEqual([]);
@@ -128,13 +128,23 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
     const button = await topbar.getByRole("button", { name: "Toggle theme" }).boundingBox();
     expect(button.x + button.width).toBeLessThanOrEqual(header.x + header.width - 16);
     const savedTab = await topbar.getByRole("tab", { name: /^Saved/ }).boundingBox();
+    const search = await topbar.getByRole("button", { name: "Search", exact: true }).boundingBox();
     const alerts = await topbar.getByRole("button", { name: "Alerts" }).boundingBox();
-    expect(savedTab.x + savedTab.width).toBeLessThan(alerts.x);
+    expect(savedTab.x + savedTab.width).toBeLessThan(search.x);
+    expect(search.x + search.width).toBeLessThanOrEqual(alerts.x);
+    expect(search.y).toBe(alerts.y);
     await page.locator("[data-saved-count]").evaluate(count => { count.textContent = "0"; });
   }
   await page.evaluate(() => window.scrollTo(0, 200));
   expect((await topbar.boundingBox()).y).toBe(0);
   await expect(topbar).toHaveCSS("backdrop-filter", hasTouch ? "none" : "blur(12px)");
+  const search = topbar.getByRole("button", { name: "Search", exact: true });
+  const input = topbar.getByRole("searchbox");
+  await search.click();
+  await expect(input).toBeInViewport();
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(input).toBeHidden();
 
   if (hasTouch) {
     await expect(topbar).toHaveCSS("background-color", "rgb(18, 18, 18)");

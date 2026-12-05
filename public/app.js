@@ -4,10 +4,10 @@ import { wireNotificationStories, wirePreview } from "./modules/preview-entry.js
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=48";
-import { createUI } from "./modules/ui.js?v=48";
-import { createFeedView } from "./modules/feed.js?v=48";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=48";
+import { normalizeTab } from "./modules/feed-cache.js?v=49";
+import { createUI } from "./modules/ui.js?v=49";
+import { createFeedView } from "./modules/feed.js?v=49";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=49";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -104,7 +104,8 @@ function handleSearchShortcut(event) {
   if (document.body.classList.contains("preview-open") || savedView.dialog.open || isInteractiveTarget(event.target)) return;
   if (app.dataset.view !== "list" || currentFeed === FEED_SAVED) return;
   event.preventDefault();
-  const input = app.querySelector(".search-input");
+  if (ui.toggleSearchBar(true)) return;
+  const input = app.querySelector("[data-search-form] .search-input");
   if (input) input.focus();
   else {
     applyFeed(FEED_SEARCH);
@@ -149,7 +150,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=48").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=49").catch((error) => {
     storyModule = null;
     throw error;
   });

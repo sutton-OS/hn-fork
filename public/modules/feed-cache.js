@@ -1,6 +1,6 @@
 import { FEED_SAVED, FEED_SEARCH, STORIES_ENDPOINT } from "./config.js";
 import { normalizeFeed } from "./utils.js";
-import { searchQuery } from "./search.js?v=48";
+import { searchQuery } from "./search.js?v=49";
 
 export const FEED_CACHE = "hnx-feed-v1";
 /** Wall Street Journal headlines. Not a Hacker News feed, so it has no scores or discussions. */

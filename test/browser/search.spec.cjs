@@ -2,6 +2,7 @@ const { test, expect } = require("@playwright/test");
 
 const rows = page => page.locator(".story-list .story");
 const feedSearchBar = page => page.locator("[data-search-bar] input");
+const searchToggle = page => page.locator(".topbar").getByRole("button", { name: "Search", exact: true });
 const now = Math.floor(Date.now() / 1000);
 const result = (id, over = {}) => ({
   id, title: `Result ${id}`, url: `https://publisher.example/${id}`, domain: "publisher.example", points: 100 + id, comments: 10 + id, time: now - 3600, ...over,
@@ -14,6 +15,29 @@ test.beforeEach(async ({ context }) => {
 test.describe("Search", () => {
   test.use({ serviceWorkers: "block", timezoneId: "America/Boise", locale: "en-US" });
 
+  test("the magnifier reveals the bar, focuses it, and closes it again", async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    const toggle = searchToggle(page);
+    const input = feedSearchBar(page);
+    const activate = () => hasTouch ? toggle.tap() : toggle.click();
+    await expect(input).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await activate();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(input).toBeInViewport();
+    await expect(input).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await input.fill("sqlite");
+    await activate();
+    await expect(input).toBeHidden();
+    await activate();
+    await expect(input).toHaveValue("sqlite");
+    await input.press("Escape");
+    await expect(input).toBeHidden();
+    await expect(toggle).toBeFocused();
+  });
+
   test("asks for a query first, then lists matching stories with their points and comments", async ({ page }) => {
     const requests = [];
     await page.route("**/api/stories?feed=search*", route => {
@@ -22,6 +46,7 @@ test.describe("Search", () => {
         stories: [result(1), result(2, { time: Date.UTC(2015, 5, 3) / 1000 })] } });
     });
     await page.goto("/");
+    await searchToggle(page).click();
     await feedSearchBar(page).press("Enter");
     await expect(page.getByLabel("Search stories")).toBeFocused();
     await expect(page.locator("[data-list-status]")).toContainText("from any date");
@@ -44,7 +69,7 @@ test.describe("Search", () => {
       return route.fulfill({ json: { feed: "search", offset: 0, nextOffset: 1, total: 1, hasMore: false, stories: [result(4)] } });
     });
     await page.goto("/");
-    await expect(feedSearchBar(page)).toBeVisible();
+    await expect(feedSearchBar(page)).toBeHidden();
     await page.keyboard.press("/");
     await expect(feedSearchBar(page)).toBeFocused();
     await page.keyboard.type("duckdb");
@@ -56,8 +81,11 @@ test.describe("Search", () => {
 
     await page.getByRole("tab", { name: "Best" }).click();
     await expect(rows(page).locator(".story-title")).toHaveText(["Test discussion"]);
+    await expect(feedSearchBar(page)).toBeHidden();
+    await page.getByRole("tab", { name: /WSJ/ }).click();
+    await expect(searchToggle(page)).toHaveCount(0);
     await page.getByRole("tab", { name: "Saved" }).click();
-    await expect(feedSearchBar(page)).toHaveCount(0);
+    await expect(searchToggle(page)).toHaveCount(0);
   });
 
   test("sends the date range and other filters, and searches again when one changes", async ({ page }) => {
@@ -67,6 +95,7 @@ test.describe("Search", () => {
       return route.fulfill({ json: { feed: "search", offset: 0, nextOffset: 1, total: 1, hasMore: false, stories: [result(3)] } });
     });
     await page.goto("/");
+    await searchToggle(page).click();
     await feedSearchBar(page).press("Enter");
     await page.getByLabel("Search stories").fill("sqlite");
     await page.keyboard.press("Enter");
@@ -113,6 +142,7 @@ test.describe("Search", () => {
         hasMore: nextOffset < matching.length, stories: matching.slice(offset, nextOffset) } });
     });
     await page.goto("/");
+    await searchToggle(page).click();
     await feedSearchBar(page).fill("dates");
     await feedSearchBar(page).press("Enter");
     const form = page.locator("[data-search-form]");
@@ -160,6 +190,7 @@ test.describe("Search", () => {
     });
     try {
       await page.goto("/");
+      await searchToggle(page).click();
       await feedSearchBar(page).fill("focus");
       await feedSearchBar(page).press("Enter");
       const form = page.locator("[data-search-form]");
@@ -250,6 +281,7 @@ test.describe("Search", () => {
           hasMore: offset < 42, stories } });
       });
       await page.goto("/");
+      await searchToggle(page).click();
       await feedSearchBar(page).fill("paging");
       await feedSearchBar(page).press("Enter");
       await expect(rows(page)).toHaveCount(12);
@@ -281,6 +313,7 @@ test.describe("Search", () => {
   test("shows a retryable error without losing the form", async ({ page }) => {
     await page.route("**/api/stories?feed=search*", route => route.fulfill({ status: 429, json: { error: "Too many searches. Try again in a minute." } }));
     await page.goto("/");
+    await searchToggle(page).click();
     await feedSearchBar(page).press("Enter");
     await page.getByLabel("Search stories").fill("busy");
     await page.keyboard.press("Enter");

@@ -1,4 +1,4 @@
-import { getItem } from "./api.js?v=48";
+import { getItem } from "./api.js?v=49";
 import { createTaskQueue, getDomain, getSafeUrl } from "./utils.js";
 import { bookmarkMetadata, createSavedStore } from "./saved-store.js";
 

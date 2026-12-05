@@ -410,7 +410,8 @@ iframe {
 }
 
 .theme-toggle,
-.alerts-toggle {
+.alerts-toggle,
+.search-toggle {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -1100,6 +1101,8 @@ a:hover {
 
 .theme-toggle:hover,
 .alerts-toggle:hover,
+.search-toggle:hover,
+.search-toggle[aria-expanded="true"],
 .btn:hover {
   background: var(--surface-hover);
   color: var(--text);
@@ -1668,9 +1671,39 @@ html:has(.preview-open) { overscroll-behavior: none; }
   padding: 4px 5px 8px;
 }
 
-.search-bar {
+.topbar-searchable {
+  flex-wrap: wrap;
+}
+
+/* Make room for three action buttons without shrinking their hit areas. */
+@media (max-width: 460px) {
+  .topbar-searchable {
+    column-gap: 4px;
+    padding-inline-start: 8px;
+  }
+
+  .topbar-searchable .feed-picker {
+    gap: 5px;
+  }
+
+  .topbar-searchable .topbar-actions {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 375px) {
+  .topbar-searchable .feed-picker {
+    gap: 3px;
+  }
+
+  .topbar-searchable .topbar-actions {
+    gap: 0;
+  }
+}
+
+.search-bar:not([hidden]) {
   display: flex;
-  padding: 4px 5px 0;
+  flex: 0 0 100%;
 }
 
 .search-row {
