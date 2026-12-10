@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { pickHn } = require("./feeds.cjs");
 
 // These cases intercept requests from the page. The offline suite exercises the real worker.
 test.use({ serviceWorkers: "block" });
@@ -94,6 +95,22 @@ test("a discussion opened over a half-loaded list can still load more after goin
   await expect(rows(page)).toHaveCount(42);
 });
 
+test("returning from a discussion refreshes an older regular feed", async ({ page }) => {
+  const feed = await mockFeeds(page);
+  await page.goto("/");
+  await expect(rows(page)).toHaveCount(12);
+  await page.evaluate(() => { location.hash = "/item/101"; });
+  await expect(page.locator(".comment")).toBeVisible();
+  feed.shift = 2;
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+  });
+  await page.goBack();
+  await expect(rows(page).first()).toContainText("best story 98");
+  expect(feed.requests.map(({ offset }) => offset)).toEqual([0, 0]);
+});
+
 test("a page request interrupted by a discussion is retried after going back", async ({ page }) => {
   const feed = await mockFeeds(page);
   await page.goto("/");
@@ -162,14 +179,13 @@ test("a recent feed shows before the network answers, then updates", async ({ pa
   const feed = await mockFeeds(page);
   await page.goto("/");
   await expect(rows(page)).toHaveCount(12);
-  await page.getByRole("tab", { name: "Top" }).click();
+  await pickHn(page, "Top");
   await expect(rows(page).first()).toContainText("top story");
 
   let release;
   feed.shift = 1;
   feed.hold = new Promise(resolve => { release = resolve; });
-  await page.getByRole("tab", { name: "Best" }).focus();
-  await page.keyboard.press("Enter");
+  await pickHn(page, "Best");
   await expect(rows(page)).toHaveCount(12);
   await expect(rows(page).first()).toContainText("best story 100");
   release();

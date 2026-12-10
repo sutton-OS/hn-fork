@@ -178,7 +178,7 @@ export function createSavedView(saved) {
 
   function hideUndo() {
     if (document.activeElement === undoButton) {
-      const fallback = dialog.open ? readerSave : document.querySelector('[role=tab][aria-selected=true]');
+      const fallback = dialog.open ? readerSave : (document.querySelector('[role=tab][aria-selected=true]') || document.querySelector("#feed-tab-saved"));
       (undoTrigger?.isConnected && (!dialog.open || dialog.contains(undoTrigger)) ? undoTrigger : fallback)
         ?.focus({ preventScroll: true });
     }
