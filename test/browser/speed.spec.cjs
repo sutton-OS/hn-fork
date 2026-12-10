@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { pickHn } = require("./feeds.cjs");
 
 // These cases intercept requests from the page. The offline suite exercises the real worker.
 test.use({ serviceWorkers: "block" });
@@ -178,14 +179,13 @@ test("a recent feed shows before the network answers, then updates", async ({ pa
   const feed = await mockFeeds(page);
   await page.goto("/");
   await expect(rows(page)).toHaveCount(12);
-  await page.getByRole("tab", { name: "Top" }).click();
+  await pickHn(page, "Top");
   await expect(rows(page).first()).toContainText("top story");
 
   let release;
   feed.shift = 1;
   feed.hold = new Promise(resolve => { release = resolve; });
-  await page.getByRole("tab", { name: "Best" }).focus();
-  await page.keyboard.press("Enter");
+  await pickHn(page, "Best");
   await expect(rows(page)).toHaveCount(12);
   await expect(rows(page).first()).toContainText("best story 100");
   release();

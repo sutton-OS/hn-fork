@@ -1,7 +1,7 @@
 import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
-import { hasSearch } from "./search.js?v=49";
-import { getStories, getRecentStories, getItem } from "./api.js?v=49";
-import { tabId } from "./feed-cache.js?v=49";
+import { hasSearch } from "./search.js?v=51";
+import { getStories, getRecentStories, getItem } from "./api.js?v=51";
+import { tabId } from "./feed-cache.js?v=51";
 import { touchInput } from "./pwa.js";
 import { navigateTo } from "./routing.js";
 import { escapeHTML, getDomain, getSafeUrl, timeAgo, createElementFromHTML, isAbortError, isInteractiveTarget } from "./utils.js";
@@ -17,7 +17,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
   /** The list on screen, and the list kept intact behind an open discussion. */
   let activeList = null;
   let parkedList = null;
-  const { topbar, wireFeedToggleButtons, wsjSwitch, searchForm } = ui;
+  const { topbar, wireFeedToggleButtons, searchForm } = ui;
 
   function setSelectedStoryElement(storyEl) {
     if (!storyEl) {
@@ -529,7 +529,6 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
             ${topbar()}
             <div id="feed-panel" role="tabpanel" ${feedName === FEED_SEARCH ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`}>
               <div class="pull-indicator" aria-hidden="true"></div>
-              ${wsjSwitch()}
               ${searchForm()}
               ${feedName === FEED_SEARCH ? `<div data-search-results>${results}</div>` : results}
             </div>

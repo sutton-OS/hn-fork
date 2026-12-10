@@ -1,62 +1,87 @@
 import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
-import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=49";
+import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=51";
 import {
   SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
-} from "./search.js?v=49";
+} from "./search.js?v=51";
 import { escapeHTML } from "./utils.js";
 
 const feedLabels = { best: "Best", top: "Top", new: "New", wsj: "WSJ", saved: "Saved" };
 
-const WSJ_VIEW_KEY = "hnx-wsj-view";
 const wsjViews = [[FEED_WSJ_TOP, "Top"], [FEED_WSJ, "New"]];
 
 export function createUI({ app, getCurrentFeed, setFeed, saved }) {
-  let wsjView = FEED_WSJ_TOP;
-  try {
-    if (localStorage.getItem(WSJ_VIEW_KEY) === FEED_WSJ) wsjView = FEED_WSJ;
-  } catch {
-    // The tab opens on Top when storage is unavailable.
-  }
+  // A tap or focus anywhere else closes an open feed menu.
+  const closeFeedMenuOutside = (event) => {
+    const open = app.querySelector("[data-feed-menu]:not([hidden])");
+    if (!open || open.parentElement.contains(event.target)) return;
+    toggleFeedMenu(null, false);
+  };
+  document.addEventListener("pointerdown", closeFeedMenuOutside);
+  document.addEventListener("focusin", closeFeedMenuOutside);
 
-  function setWsjView(feed) {
-    wsjView = feed;
-    try {
-      localStorage.setItem(WSJ_VIEW_KEY, feed);
-    } catch {
-      // The choice still lasts until the page reloads.
-    }
-    setFeed(feed);
-  }
+  const CARET = `<svg class="feed-option-caret" viewBox="0 0 24 24" width="12" height="12" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m6 9 6 6 6-6"/></svg>`;
 
-  function getFeedTab(feed) {
-    const isWsj = feed === FEED_WSJ;
-    const isActive = isWsj ? isWsjFeed(getCurrentFeed()) : feed === getCurrentFeed();
+  /** HN and WSJ each open a menu of their lists. */
+  function feedTabs() {
+    const current = getCurrentFeed();
+    const onWsj = isWsjFeed(current);
+    const onHn = FEEDS.includes(current);
+    const groups = [
+      { key: "hn", feed: FEEDS[0], label: "HN", name: "HN, Hacker News", menu: "Hacker News stories",
+        active: onHn, choices: FEEDS.map(feed => [feed, feedLabels[feed]]) },
+      { key: "wsj", feed: FEED_WSJ, label: "WSJ", name: "WSJ, Wall Street Journal", menu: "WSJ stories",
+        active: onWsj, choices: wsjViews },
+    ];
+    const tab = ({ key, feed, label, name, menu, active, choices }) => {
+      const view = active ? choices.find(([value]) => value === current)?.[1] : "";
+      return `
+        <div class="feed-tab" role="none">
+          <button class="feed-option" type="button" role="tab" id="${tabId(feed)}"
+            aria-controls="feed-panel" aria-haspopup="menu" aria-expanded="false" data-menu-toggle="${key}"
+            aria-label="${name}${view ? `, ${view}` : ""}" aria-selected="${active}"
+            tabindex="${active || (key === "hn" && !onWsj) ? 0 : -1}">${label}${CARET}</button>
+          <div class="feed-menu" role="menu" aria-label="${menu}" data-feed-menu="${key}" hidden>
+            ${choices.map(([value, text]) => `
+              <button class="feed-menu-item" type="button" role="menuitemradio" data-feed-option="${value}"
+                aria-checked="${value === current}" tabindex="-1">${text}</button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    };
     return `
-      <button
-        class="feed-option"
-        type="button"
-        role="tab"
-        id="${tabId(feed)}"
-        data-feed-option="${isWsj ? wsjView : feed}"
-        aria-controls="feed-panel"
-        ${isWsj ? 'aria-label="WSJ, Wall Street Journal"' : ""}
-        aria-selected="${isActive}"
-        tabindex="${isActive || (feed === FEEDS[0] && getCurrentFeed() === FEED_SEARCH) ? 0 : -1}"
-      >${feedLabels[feed]}${feed === FEED_SAVED ? ` <span class="saved-count" data-saved-count>${saved.count()}</span>` : ""}</button>
-    `;
-  }
-
-  /** Top and New, shown above the list on the WSJ tab. */
-  function wsjSwitch() {
-    if (!isWsjFeed(getCurrentFeed())) return "";
-    return `
-      <div class="wsj-views" role="group" aria-label="WSJ stories" data-wsj-views>
-        ${wsjViews.map(([feed, label]) => `
-          <button class="wsj-view" type="button" id="wsj-view-${feed}" data-wsj-view="${feed}"
-            aria-pressed="${feed === getCurrentFeed()}">${label}</button>
-        `).join("")}
+      <div class="feed-picker" role="tablist" aria-label="Story feed" data-feed-picker>
+        ${groups.map(tab).join("")}
       </div>
     `;
+  }
+
+  function savedButton() {
+    const onSaved = getCurrentFeed() === FEED_SAVED;
+    return `
+      <button class="saved-toggle" type="button" id="${tabId(FEED_SAVED)}"
+        data-feed-option="${FEED_SAVED}" ${onSaved ? 'aria-current="page"' : ""}>
+        <span class="visually-hidden">Saved <span data-saved-count>${saved.count()}</span></span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+          stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 4h12v16l-6-4-6 4z"/>
+        </svg>
+      </button>
+    `;
+  }
+
+  /** Opens one feed menu, or closes them all, and focuses its checked item. */
+  function toggleFeedMenu(key, open) {
+    for (const menu of app.querySelectorAll("[data-feed-menu]")) {
+      const show = open && menu.dataset.feedMenu === key;
+      menu.hidden = !show;
+      app.querySelector(`[data-menu-toggle="${menu.dataset.feedMenu}"]`)?.setAttribute("aria-expanded", String(show));
+      if (!show) continue;
+      const items = [...menu.querySelectorAll("[role=menuitemradio]")];
+      (items.find(item => item.getAttribute("aria-checked") === "true") || items[0]).focus({ preventScroll: true });
+    }
   }
 
   const options = (choices, selected) => choices.map(([value, label]) =>
@@ -155,23 +180,65 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
       app.querySelector("[data-search-form] .search-input")?.focus({ preventScroll: true });
     });
 
-    root.querySelector("[data-wsj-views]")?.addEventListener("click", (event) => {
-      const view = event.target.closest("[data-wsj-view]");
-      if (!view || view.dataset.wsjView === getCurrentFeed()) return;
-      const hadFocus = document.activeElement === view;
-      setWsjView(view.dataset.wsjView);
-      if (hadFocus) document.getElementById(view.id)?.focus({ preventScroll: true });
+    root.querySelector("[data-feed-option='saved']")?.addEventListener("click", (event) => {
+      const button = event.currentTarget;
+      const hadFocus = document.activeElement === button;
+      setFeed(FEED_SAVED);
+      if (hadFocus) document.getElementById(button.id)?.focus({ preventScroll: true });
     });
 
     const picker = root.querySelector("[data-feed-picker]");
     if (!picker) return;
 
     picker.addEventListener("click", (event) => {
-      const tab = event.target.closest("[data-feed-option]");
-      if (!tab) return;
-      const hadFocus = document.activeElement === tab;
-      setFeed(tab.dataset.feedOption);
-      if (hadFocus) document.getElementById(tab.id)?.focus({ preventScroll: true });
+      const toggle = event.target.closest("[data-menu-toggle]");
+      if (toggle) {
+        toggleFeedMenu(toggle.dataset.menuToggle, toggle.getAttribute("aria-expanded") !== "true");
+        return;
+      }
+      const item = event.target.closest("[data-feed-option]");
+      if (!item) return;
+      const tab = item.closest(".feed-tab").querySelector("[role=tab]");
+      toggleFeedMenu(null, false);
+      tab.focus({ preventScroll: true });
+      const feed = item.dataset.feedOption;
+      if (feed === getCurrentFeed()) return;
+      setFeed(feed);
+      document.getElementById(tab.id)?.focus({ preventScroll: true });
+    });
+
+    picker.addEventListener("keydown", (event) => {
+      const menu = event.target.closest("[data-feed-menu]");
+      if (!menu) {
+        const toggle = event.target.closest("[data-menu-toggle]");
+        if (!toggle || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+        event.preventDefault();
+        toggleFeedMenu(toggle.dataset.menuToggle, true);
+        return;
+      }
+      const tab = menu.closest(".feed-tab").querySelector("[role=tab]");
+      const items = [...menu.querySelectorAll("[role=menuitemradio]")];
+      const index = items.indexOf(document.activeElement);
+      let next;
+      switch (event.key) {
+        case "ArrowDown": next = (index + 1) % items.length; break;
+        case "ArrowUp": next = (index + items.length - 1) % items.length; break;
+        case "Home": next = 0; break;
+        case "End": next = items.length - 1; break;
+        case "Escape":
+          event.preventDefault();
+          toggleFeedMenu(null, false);
+          tab.focus({ preventScroll: true });
+          return;
+        case "Tab":
+          toggleFeedMenu(null, false);
+          return;
+        default:
+          return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      items[next].focus({ preventScroll: true });
     });
 
     picker.addEventListener("keydown", (event) => {
@@ -213,12 +280,9 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
   }
 
   function topbar(content = "") {
-    const hasSearchBar = !content.trim() && FEEDS.includes(getCurrentFeed());
-    const leftContent = content.trim() || `
-      <div class="feed-picker" role="tablist" aria-label="Story feed" data-feed-picker>
-        ${[...FEEDS, FEED_WSJ, FEED_SAVED].map(getFeedTab).join("")}
-      </div>
-    `;
+    const isFeed = !content.trim();
+    const hasSearchBar = isFeed && FEEDS.includes(getCurrentFeed());
+    const leftContent = content.trim() || feedTabs();
 
     return `
       <header class="topbar${hasSearchBar ? " topbar-searchable" : ""}">
@@ -234,6 +298,7 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
               </svg>
             </button>
           ` : ""}
+          ${isFeed ? savedButton() : ""}
           <button class="alerts-toggle" type="button" aria-label="Alerts" aria-haspopup="dialog" data-alerts>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -267,5 +332,5 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     `;
   }
 
-  return { wireFeedToggleButtons, topbar, wsjSwitch, searchForm, toggleSearchBar };
+  return { wireFeedToggleButtons, topbar, searchForm, toggleSearchBar };
 }

@@ -1,6 +1,6 @@
 import { FEED_SAVED, FEED_SEARCH, STORIES_ENDPOINT } from "./config.js";
 import { normalizeFeed } from "./utils.js";
-import { searchQuery } from "./search.js?v=49";
+import { searchQuery } from "./search.js?v=51";
 
 export const FEED_CACHE = "hnx-feed-v1";
 /** Wall Street Journal headlines. Not a Hacker News feed, so it has no scores or discussions. */
@@ -19,9 +19,10 @@ export function isWsjFeed(feed) {
   return feed === FEED_WSJ || feed === FEED_WSJ_TOP;
 }
 
-/** Both WSJ lists share one tab. */
+/** Both WSJ lists share one tab, and Best, Top and New share the HN tab. */
 export function tabId(feed) {
-  return `feed-tab-${isWsjFeed(feed) ? FEED_WSJ : feed}`;
+  if (isWsjFeed(feed)) return `feed-tab-${FEED_WSJ}`;
+  return `feed-tab-${feed === FEED_SAVED || feed === FEED_SEARCH ? feed : "hn"}`;
 }
 
 export function feedPageUrl(feed, offset, limit) {

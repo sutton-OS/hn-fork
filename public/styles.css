@@ -250,41 +250,78 @@ iframe {
   gap: 20px;
 }
 
-/* Five tabs have to fit with wider fallback fonts and a three-digit saved count. */
-@media (max-width: 430px) {
-  .topbar {
-    gap: 8px;
-  }
-
-  .feed-picker {
-    gap: 12px;
-  }
-}
-
 @media (max-width: 375px) {
-  .feed-picker {
-    gap: 8px;
-  }
-
   .topbar-actions {
     gap: 4px;
   }
 }
 
-@media (max-width: 359px) {
-  .feed-option .saved-count {
-    display: none;
-  }
+.feed-tab {
+  position: relative;
 }
 
-@media (max-width: 340px) {
-  .feed-picker {
-    gap: 6px;
-  }
+.feed-tab .feed-option {
+  gap: 3px;
+}
 
-  .feed-picker .feed-option {
-    font-size: 13px;
-  }
+.feed-option-caret {
+  transition: transform var(--interaction);
+}
+
+.feed-option[aria-expanded="true"] .feed-option-caret {
+  transform: rotate(180deg);
+}
+
+.feed-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 10px);
+  left: -6px;
+  display: grid;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.feed-menu[hidden] {
+  display: none;
+}
+
+.feed-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: 500 14px/20px var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.feed-menu-item:hover,
+.feed-menu-item:focus-visible {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.feed-menu-item[aria-checked="true"] {
+  color: var(--text);
+}
+
+.feed-menu-item[aria-checked="true"]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .topbar-actions {
@@ -411,7 +448,8 @@ iframe {
 
 .theme-toggle,
 .alerts-toggle,
-.search-toggle {
+.search-toggle,
+.saved-toggle {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -507,28 +545,6 @@ iframe {
 
 .feed-update .btn[hidden] {
   display: none;
-}
-
-.wsj-views {
-  display: flex;
-  gap: 4px;
-  padding: 4px 5px 0;
-}
-
-.wsj-view {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-2);
-  font: 500 13px/20px var(--font-sans);
-  cursor: pointer;
-  transition: color var(--interaction), border-color var(--interaction);
-}
-
-.wsj-view[aria-pressed="true"] {
-  border-color: var(--border-strong);
 }
 
 .pull-indicator {
@@ -1088,9 +1104,7 @@ a:hover {
 .topbar-start .btn:hover,
 .feed-option:hover,
 .feed-option[aria-selected="true"],
-.feed-option[aria-current="page"],
-.wsj-view:hover,
-.wsj-view[aria-pressed="true"] {
+.feed-option[aria-current="page"] {
   color: var(--text);
 }
 
@@ -1103,6 +1117,7 @@ a:hover {
 .alerts-toggle:hover,
 .search-toggle:hover,
 .search-toggle[aria-expanded="true"],
+.saved-toggle:hover,
 .btn:hover {
   background: var(--surface-hover);
   color: var(--text);
@@ -1444,10 +1459,21 @@ html:has(.preview-open) { overscroll-behavior: none; }
   background: var(--surface);
 }
 
-.saved-count {
-  margin-inline-start: 0.3em;
-  color: var(--text-2);
-  font: 400 11px/1 var(--font-mono);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.saved-toggle[aria-current="page"] {
+  color: var(--accent);
+}
+
+.saved-toggle[aria-current="page"] svg {
+  fill: currentColor;
 }
 
 .story-bookmark-meta {
@@ -1673,32 +1699,6 @@ html:has(.preview-open) { overscroll-behavior: none; }
 
 .topbar-searchable {
   flex-wrap: wrap;
-}
-
-/* Make room for three action buttons without shrinking their hit areas. */
-@media (max-width: 460px) {
-  .topbar-searchable {
-    column-gap: 4px;
-    padding-inline-start: 8px;
-  }
-
-  .topbar-searchable .feed-picker {
-    gap: 5px;
-  }
-
-  .topbar-searchable .topbar-actions {
-    gap: 4px;
-  }
-}
-
-@media (max-width: 375px) {
-  .topbar-searchable .feed-picker {
-    gap: 3px;
-  }
-
-  .topbar-searchable .topbar-actions {
-    gap: 0;
-  }
 }
 
 .search-bar:not([hidden]) {

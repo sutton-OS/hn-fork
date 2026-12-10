@@ -1,4 +1,5 @@
 const { test, expect, devices } = require("@playwright/test");
+const { pickHn } = require("./feeds.cjs");
 
 // Keep the fixture routes deterministic in browsers that bypass interception once controlled.
 test.use({ serviceWorkers: "block" });
@@ -59,7 +60,7 @@ test.describe("PWA installation", () => {
     }
     expect((await page.request.get("/sw.js")).headers()["cache-control"]).toBe("no-cache");
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js$/);
-    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v13"]);
+    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v14"]);
     if (browserName === "chromium") {
       const devtools = await page.context().newCDPSession(page);
       expect((await devtools.send("Page.getAppManifest")).errors).toEqual([]);
@@ -123,17 +124,15 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
     const header = await topbar.boundingBox();
     const themeButton = await topbar.getByRole("button", { name: "Toggle theme" }).boundingBox();
     expect(themeButton.x + themeButton.width).toBeLessThanOrEqual(header.x + header.width - 16);
-    // The header also has to fit the 200 bookmarks that can be saved without a warning.
-    await page.locator("[data-saved-count]").evaluate(count => { count.textContent = "200"; });
-    const button = await topbar.getByRole("button", { name: "Toggle theme" }).boundingBox();
-    expect(button.x + button.width).toBeLessThanOrEqual(header.x + header.width - 16);
-    const savedTab = await topbar.getByRole("tab", { name: /^Saved/ }).boundingBox();
+    const wsjTab = await topbar.getByRole("tab", { name: /WSJ/ }).boundingBox();
     const search = await topbar.getByRole("button", { name: "Search", exact: true }).boundingBox();
+    const savedButton = await topbar.getByRole("button", { name: /^Saved/ }).boundingBox();
     const alerts = await topbar.getByRole("button", { name: "Alerts" }).boundingBox();
-    expect(savedTab.x + savedTab.width).toBeLessThan(search.x);
-    expect(search.x + search.width).toBeLessThanOrEqual(alerts.x);
+    expect(wsjTab.x + wsjTab.width).toBeLessThan(search.x);
+    expect(search.x + search.width).toBeLessThanOrEqual(savedButton.x);
+    expect(savedButton.x + savedButton.width).toBeLessThanOrEqual(alerts.x);
+    expect(search.y).toBe(savedButton.y);
     expect(search.y).toBe(alerts.y);
-    await page.locator("[data-saved-count]").evaluate(count => { count.textContent = "0"; });
   }
   await page.evaluate(() => window.scrollTo(0, 200));
   expect((await topbar.boundingBox()).y).toBe(0);
@@ -192,7 +191,7 @@ test("an installed iOS feed refreshes its active tab after a deliberate pull at 
   const requests = await mockFeeds(page);
   await page.goto("/");
   await expect(page.locator(".install-hint")).toBeHidden();
-  await page.getByRole("tab", { name: "Top" }).tap();
+  await pickHn(page, "Top", { tap: true });
   const panel = page.locator("#feed-panel");
   await expect(panel.locator(".story").first()).toContainText("top feed · load 1");
   const touch = (type, x = 100, y = 200) => panel.evaluate((element, eventData) => {
@@ -246,8 +245,10 @@ test("touch tabs restore their own scroll positions past the first page", async 
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
   };
   const select = async name => {
-    const { x, y, width, height } = await page.getByRole("tab", { name, exact: true }).boundingBox();
-    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    for (const target of [page.getByRole("tab", { name: /^HN\b/ }), page.getByRole("menuitemradio", { name, exact: true })]) {
+      const { x, y, width, height } = await target.boundingBox();
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+    }
   };
   await scrollTo(1500);
   await select("Top");

@@ -4,10 +4,10 @@ import { wireNotificationStories, wirePreview } from "./modules/preview-entry.js
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=49";
-import { createUI } from "./modules/ui.js?v=49";
-import { createFeedView } from "./modules/feed.js?v=49";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=49";
+import { normalizeTab } from "./modules/feed-cache.js?v=51";
+import { createUI } from "./modules/ui.js?v=51";
+import { createFeedView } from "./modules/feed.js?v=51";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=51";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -150,7 +150,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=49").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=51").catch((error) => {
     storyModule = null;
     throw error;
   });

@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { pickHn, pickWsj } = require("./feeds.cjs");
 
 const rows = page => page.locator(".story-list .story");
 const feedSearchBar = page => page.locator("[data-search-bar] input");
@@ -79,12 +80,12 @@ test.describe("Search", () => {
     await expect(feedSearchBar(page)).toHaveCount(0);
     expect(requests[0].get("q")).toBe("duckdb");
 
-    await page.getByRole("tab", { name: "Best" }).click();
+    await pickHn(page, "Best");
     await expect(rows(page).locator(".story-title")).toHaveText(["Test discussion"]);
     await expect(feedSearchBar(page)).toBeHidden();
-    await page.getByRole("tab", { name: /WSJ/ }).click();
+    await pickWsj(page);
     await expect(searchToggle(page)).toHaveCount(0);
-    await page.getByRole("tab", { name: "Saved" }).click();
+    await page.getByRole("button", { name: /^Saved/ }).click();
     await expect(searchToggle(page)).toHaveCount(0);
   });
 
