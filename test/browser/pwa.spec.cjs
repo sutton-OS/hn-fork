@@ -40,7 +40,7 @@ test.describe("PWA installation", () => {
     const manifest = await (await page.request.get(manifestHref)).json();
     expect(manifest).toMatchObject({
       name: "HNx", short_name: "HNx", id: "/", start_url: "/", scope: "/",
-      display: "standalone", orientation: "any", background_color: "#1d1d1b", theme_color: "#1d1d1b",
+      display: "standalone", orientation: "any", background_color: "#1e1d1d", theme_color: "#1e1d1d",
     });
     expect(manifest.icons.map(icon => [icon.sizes, icon.purpose ?? "any"])).toEqual([
       ["192x192", "any"], ["512x512", "any"], ["512x512", "maskable"],
@@ -60,7 +60,7 @@ test.describe("PWA installation", () => {
     }
     expect((await page.request.get("/sw.js")).headers()["cache-control"]).toBe("no-cache");
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js$/);
-    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v16"]);
+    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v17"]);
     if (browserName === "chromium") {
       const devtools = await page.context().newCDPSession(page);
       expect((await devtools.send("Page.getAppManifest")).errors).toEqual([]);
@@ -79,11 +79,11 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
   const topbar = page.locator(".topbar");
   const accentBar = () => firstRow.evaluate(row => getComputedStyle(row, "::before").backgroundColor);
   await expect(firstRow).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(firstRow.locator(".story-title a")).toHaveCSS("color", "rgb(229, 229, 227)");
+  await expect(firstRow.locator(".story-title a")).toHaveCSS("color", "rgb(230, 229, 227)");
   expect(await accentBar()).toBe("rgba(0, 0, 0, 0)");
   if (!hasTouch) {
     await firstRow.hover();
-    await expect(firstRow).toHaveCSS("background-color", "rgb(43, 43, 43)");
+    await expect(firstRow).toHaveCSS("background-color", "rgb(44, 43, 43)");
     await expect(firstRow.locator(".story-title a")).toHaveCSS("color", "rgb(224, 164, 88)");
     await expect.poll(accentBar).toBe("rgb(224, 164, 88)");
   }
@@ -103,7 +103,7 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
     expect(await page.locator("body").evaluate(body => {
       const strip = getComputedStyle(body, "::before");
       return [strip.height, strip.backgroundColor];
-    })).toEqual(["47px", "rgb(29, 29, 27)"]);
+    })).toEqual(["47px", "rgb(30, 29, 29)"]);
     const { x, y, height } = await firstRow.locator(".story-source").boundingBox();
     await devtools.send("Input.dispatchTouchEvent", {
       type: "touchStart",
@@ -146,7 +146,7 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
   await expect(input).toBeHidden();
 
   if (hasTouch) {
-    await expect(topbar).toHaveCSS("background-color", "rgb(29, 29, 27)");
+    await expect(topbar).toHaveCSS("background-color", "rgb(30, 29, 29)");
     await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
     await expect(page.locator(".feed-option").first()).toHaveCSS("touch-action", "manipulation");
     await expect(page.locator(".feed-option").first()).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
