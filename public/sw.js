@@ -1,13 +1,13 @@
 import "./modules/alert-device.js";
 import { FEED_CACHE } from "./modules/feed-cache.js";
 
-const STATIC_CACHE = "shell-v15";
+const STATIC_CACHE = "shell-v16";
 const STATIC_ASSETS = [
   "/index.html",
   "/app.js?v=51",
   "/prefetch.js?v=51",
   "/theme-init.js?v=41",
-  "/styles.css?v=53",
+  "/styles.css?v=54",
   "/privacy.html",
   "/manifest.webmanifest",
   "/maskable-512x512.png",
