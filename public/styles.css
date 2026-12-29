@@ -10,7 +10,7 @@
   --text-2: #9f9e9d;
   --text-3: #797877;
   --accent: #e0a458;
-  --font-sans: "Geist", "Inter Tight", system-ui, sans-serif;
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "OpenMono", "JetBrains Mono", ui-monospace, monospace;
   --radius: 12px;
   --page-max: 768px;
@@ -54,13 +54,6 @@
 }
 
 /* Base */
-@font-face {
-  font-family: "Geist";
-  src: url("./fonts/Geist-1.9.2-Variable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: optional;
-}
-
 @font-face {
   font-family: "OpenMono";
   src: url("./fonts/OpenMono-1.001-Regular.woff2") format("woff2");
@@ -547,7 +540,7 @@ iframe {
 .story-title {
   font-family: var(--font-sans);
   font-size: 17px;
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
