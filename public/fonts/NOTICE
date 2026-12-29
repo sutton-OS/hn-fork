@@ -1,10 +1,5 @@
 Fonts bundled with HNx
 
-Geist (variable)
-  From the geist 1.9.2 npm package
-  Licensed under the SIL Open Font License, Version 1.1 (Geist-LICENSE.txt)
-  Source: https://www.npmjs.com/package/geist/v/1.9.2
-
 OpenMono 1.001 (Regular, Medium, SemiBold, Bold)
   Licensed under the SIL Open Font License, Version 1.1 (OpenMono-LICENSE.txt)
   Source: OpenMono-{Regular,Medium,SemiBold,Bold}.ttf, version 1.001, build
