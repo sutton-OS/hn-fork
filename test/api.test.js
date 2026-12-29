@@ -1,6 +1,8 @@
 const { describe, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const { readdirSync } = require("node:fs");
+const path = require("node:path");
 const { fetchJSON, UPSTREAM } = require("../lib/hn");
 
 const originalFetch = global.fetch;
@@ -238,4 +240,9 @@ it("cancels an upstream comment fetch when the client disconnects", async () => 
   res.emit("close");
   await handling;
   assert.equal(res.statusCode, undefined);
+});
+
+it("fits the 12 functions a Vercel Hobby deployment allows", () => {
+  const files = readdirSync(path.join(__dirname, "../api"), { recursive: true }).filter((file) => file.endsWith(".js"));
+  assert.ok(files.length <= 12, `${files.length} functions`);
 });

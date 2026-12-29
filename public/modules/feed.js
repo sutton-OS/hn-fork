@@ -1,7 +1,7 @@
 import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
-import { hasSearch } from "./search.js?v=51";
-import { getStories, getRecentStories, getItem } from "./api.js?v=51";
-import { tabId } from "./feed-cache.js?v=51";
+import { hasSearch } from "./search.js?v=52";
+import { getStories, getRecentStories, getItem } from "./api.js?v=52";
+import { tabId } from "./feed-cache.js?v=52";
 import { touchInput } from "./pwa.js";
 import { navigateTo } from "./routing.js";
 import { escapeHTML, getDomain, getSafeUrl, timeAgo, createElementFromHTML, isAbortError, isInteractiveTarget } from "./utils.js";
@@ -149,7 +149,6 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
     return "";
   }
 
-  /** A Hacker News ID, which other stories do not have. */
   function getSelectedStoryId() {
     const stories = getListStoryElements();
     if (!stories.length) {
@@ -1050,19 +1049,16 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
     const storyTitle = escapeHTML(storyTitleRaw);
     const escapedStoryUrl = escapeHTML(storyUrl);
     const isExternal = !savedRow && Boolean(safeUrl);
-    // Stories from outside Hacker News have a section instead of a discussion, and no item to preview or save.
-    const section = savedRow ? "" : story.section || "";
     const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
     const age = storyAge(story);
     // Search results show how much a story drew, since the filters work on it.
-    const showCounts = !savedRow && !section && getCurrentFeed() === FEED_SEARCH &&
+    const showCounts = !savedRow && getCurrentFeed() === FEED_SEARCH &&
       Number.isFinite(story.points) && Number.isFinite(story.comments);
     const titleContent = `
       <a
         href="${escapedStoryUrl}"
         ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ""}
         ${savedRow ? 'aria-haspopup="dialog"' : "data-online-link"}
-        ${section ? 'data-preview-bypass="true"' : ""}
         data-story-id="${storyId}"
       >${storyTitle}</a>
     `;
@@ -1083,16 +1079,15 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
             <span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> <span data-story-age>${age}</span></span>
             <span class="meta-part">
               <span class="meta-divider" aria-hidden="true">·</span>
-              ${section ? `<span>${escapeHTML(section)}</span>`
-                : `<a class="story-comments-link" href="${escapeHTML(discussionPath)}" data-online-link aria-label="comments on ${storyTitle}">${showCounts ? `${story.comments} comments` : "comments"}</a>`}
+              <a class="story-comments-link" href="${escapeHTML(discussionPath)}" data-online-link aria-label="comments on ${storyTitle}">${showCounts ? `${story.comments} comments` : "comments"}</a>
             </span>
           </div>
-          ${section ? "" : `<div class="story-save-actions">
+          <div class="story-save-actions">
             ${savedView.bookmark(storyId)}
             ${savedRow ? savedView.overflow(storyTitleRaw) : ""}
-          </div>`}
+          </div>
         </div>
-        ${section ? "" : savedView.rowStatus()}
+        ${savedView.rowStatus()}
       </li>
     `;
   }

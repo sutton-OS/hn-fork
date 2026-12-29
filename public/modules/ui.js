@@ -1,59 +1,24 @@
 import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
-import { FEED_WSJ, FEED_WSJ_TOP, isWsjFeed, tabId } from "./feed-cache.js?v=51";
+import { tabId } from "./feed-cache.js?v=52";
 import {
   SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
-} from "./search.js?v=51";
+} from "./search.js?v=52";
 import { escapeHTML } from "./utils.js";
 
-const feedLabels = { best: "Best", top: "Top", new: "New", wsj: "WSJ", saved: "Saved" };
-
-const wsjViews = [[FEED_WSJ_TOP, "Top"], [FEED_WSJ, "New"]];
+const feedLabels = { best: "Best", top: "Top", new: "New" };
 
 export function createUI({ app, getCurrentFeed, setFeed, saved }) {
-  // A tap or focus anywhere else closes an open feed menu.
-  const closeFeedMenuOutside = (event) => {
-    const open = app.querySelector("[data-feed-menu]:not([hidden])");
-    if (!open || open.parentElement.contains(event.target)) return;
-    toggleFeedMenu(null, false);
-  };
-  document.addEventListener("pointerdown", closeFeedMenuOutside);
-  document.addEventListener("focusin", closeFeedMenuOutside);
-
-  const CARET = `<svg class="feed-option-caret" viewBox="0 0 24 24" width="12" height="12" fill="none"
-    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="m6 9 6 6 6-6"/></svg>`;
-
-  /** HN and WSJ each open a menu of their lists. */
   function feedTabs() {
     const current = getCurrentFeed();
-    const onWsj = isWsjFeed(current);
-    const onHn = FEEDS.includes(current);
-    const groups = [
-      { key: "hn", feed: FEEDS[0], label: "HN", name: "HN, Hacker News", menu: "Hacker News stories",
-        active: onHn, choices: FEEDS.map(feed => [feed, feedLabels[feed]]) },
-      { key: "wsj", feed: FEED_WSJ, label: "WSJ", name: "WSJ, Wall Street Journal", menu: "WSJ stories",
-        active: onWsj, choices: wsjViews },
-    ];
-    const tab = ({ key, feed, label, name, menu, active, choices }) => {
-      const view = active ? choices.find(([value]) => value === current)?.[1] : "";
-      return `
-        <div class="feed-tab" role="none">
-          <button class="feed-option" type="button" role="tab" id="${tabId(feed)}"
-            aria-controls="feed-panel" aria-haspopup="menu" aria-expanded="false" data-menu-toggle="${key}"
-            aria-label="${name}${view ? `, ${view}` : ""}" aria-selected="${active}"
-            tabindex="${active || (key === "hn" && !onWsj) ? 0 : -1}">${label}${CARET}</button>
-          <div class="feed-menu" role="menu" aria-label="${menu}" data-feed-menu="${key}" hidden>
-            ${choices.map(([value, text]) => `
-              <button class="feed-menu-item" type="button" role="menuitemradio" data-feed-option="${value}"
-                aria-checked="${value === current}" tabindex="-1">${text}</button>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    };
+    // Saved and Search have no tab here, so the first one stays reachable.
+    const reachable = FEEDS.includes(current) ? current : FEEDS[0];
     return `
       <div class="feed-picker" role="tablist" aria-label="Story feed" data-feed-picker>
-        ${groups.map(tab).join("")}
+        ${FEEDS.map(feed => `
+          <button class="feed-option" type="button" role="tab" id="${tabId(feed)}"
+            aria-controls="feed-panel" aria-selected="${feed === current}" data-feed-option="${feed}"
+            tabindex="${feed === reachable ? 0 : -1}">${feedLabels[feed]}</button>
+        `).join("")}
       </div>
     `;
   }
@@ -70,18 +35,6 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
         </svg>
       </button>
     `;
-  }
-
-  /** Opens one feed menu, or closes them all, and focuses its checked item. */
-  function toggleFeedMenu(key, open) {
-    for (const menu of app.querySelectorAll("[data-feed-menu]")) {
-      const show = open && menu.dataset.feedMenu === key;
-      menu.hidden = !show;
-      app.querySelector(`[data-menu-toggle="${menu.dataset.feedMenu}"]`)?.setAttribute("aria-expanded", String(show));
-      if (!show) continue;
-      const items = [...menu.querySelectorAll("[role=menuitemradio]")];
-      (items.find(item => item.getAttribute("aria-checked") === "true") || items[0]).focus({ preventScroll: true });
-    }
   }
 
   const options = (choices, selected) => choices.map(([value, label]) =>
@@ -191,54 +144,10 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     if (!picker) return;
 
     picker.addEventListener("click", (event) => {
-      const toggle = event.target.closest("[data-menu-toggle]");
-      if (toggle) {
-        toggleFeedMenu(toggle.dataset.menuToggle, toggle.getAttribute("aria-expanded") !== "true");
-        return;
-      }
-      const item = event.target.closest("[data-feed-option]");
-      if (!item) return;
-      const tab = item.closest(".feed-tab").querySelector("[role=tab]");
-      toggleFeedMenu(null, false);
-      tab.focus({ preventScroll: true });
-      const feed = item.dataset.feedOption;
-      if (feed === getCurrentFeed()) return;
-      setFeed(feed);
+      const tab = event.target.closest("[data-feed-option]");
+      if (!tab || tab.dataset.feedOption === getCurrentFeed()) return;
+      setFeed(tab.dataset.feedOption);
       document.getElementById(tab.id)?.focus({ preventScroll: true });
-    });
-
-    picker.addEventListener("keydown", (event) => {
-      const menu = event.target.closest("[data-feed-menu]");
-      if (!menu) {
-        const toggle = event.target.closest("[data-menu-toggle]");
-        if (!toggle || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-        event.preventDefault();
-        toggleFeedMenu(toggle.dataset.menuToggle, true);
-        return;
-      }
-      const tab = menu.closest(".feed-tab").querySelector("[role=tab]");
-      const items = [...menu.querySelectorAll("[role=menuitemradio]")];
-      const index = items.indexOf(document.activeElement);
-      let next;
-      switch (event.key) {
-        case "ArrowDown": next = (index + 1) % items.length; break;
-        case "ArrowUp": next = (index + items.length - 1) % items.length; break;
-        case "Home": next = 0; break;
-        case "End": next = items.length - 1; break;
-        case "Escape":
-          event.preventDefault();
-          toggleFeedMenu(null, false);
-          tab.focus({ preventScroll: true });
-          return;
-        case "Tab":
-          toggleFeedMenu(null, false);
-          return;
-        default:
-          return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      items[next].focus({ preventScroll: true });
     });
 
     picker.addEventListener("keydown", (event) => {

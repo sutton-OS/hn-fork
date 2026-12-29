@@ -1,12 +1,7 @@
-import { getItem } from "./api.js?v=51";
-import { isIOS, isStandalone } from "./pwa.js";
+import { getItem } from "./api.js?v=52";
 import { closeOpenSheet } from "./sheet.js";
 import { getSafeUrl } from "./utils.js";
 
-// Evaluate the live media query on every activation, including after rotation.
-const mobile = matchMedia("(max-width: 768px) and (pointer: coarse)");
-const filePath = /\.(?:pdf|epub|docx?|xlsx?|pptx?|csv|tsv|txt|xml|json|zip|gz|rar|7z|tar|bz2|xz|dmg|exe|apk|mp[34]|m4[av]|avi|wav|ogg|ogv|webm|mov|mkv|flac|m3u8|jpe?g|png|avif|webp|svg|gif|ico|bmp|tiff?)\/?$/i;
-let opening = false;
 let alertRequest;
 
 function storyLink(id, url, title) {
@@ -53,8 +48,19 @@ export function wireNotificationStories(app) {
       void openAlertStory(app, id);
     }
   });
+  // Back, Forward, or a reload can land on an alert that was open.
+  const restore = () => {
+    const { alertStory, storyId } = history.state ?? {};
+    if (alertStory && /^\d{1,12}$/.test(String(storyId)) && Number(storyId) > 0) {
+      void openAlertStory(app, Number(storyId), { restore: true });
+    }
+  };
+  window.addEventListener("popstate", restore);
   const value = new URL(location.href).searchParams.get("story");
-  if (value === null) return;
+  if (value === null) {
+    restore();
+    return;
+  }
   const clean = () => {
     const url = new URL(location.href);
     url.searchParams.delete("story");
@@ -63,70 +69,4 @@ export function wireNotificationStories(app) {
   if (/^\d{1,12}$/.test(value) && Number(value) > 0) {
     void openAlertStory(app, Number(value), { beforeOpen: clean });
   } else clean();
-}
-
-async function open(link, restore = false, fallback) {
-  if (opening || document.querySelector(".preview-dialog")) return;
-  opening = true;
-  try {
-    const { openPreview } = await import("./preview.js");
-    if (restore ? isPublisherPreview(link.dataset.storyId) : link.isConnected && mobile.matches) {
-      openPreview(link, restore, fallback);
-    }
-  } catch {
-    // Keep the native destination accessible even if the module fails to load.
-    if (link.isConnected) {
-      link.dataset.previewBypass = "true";
-      link.click();
-      delete link.dataset.previewBypass;
-    }
-  } finally {
-    opening = false;
-  }
-}
-
-function isPublisherPreview(id) {
-  const state = history.state;
-  return state?.sheet && !state.alertStory && String(state.storyId) === String(id);
-}
-
-export function wirePreview(app) {
-  app.addEventListener("click", event => {
-    if (isIOS && isStandalone()) return;
-    const link = event.target.closest('.story-list .story-title a[target="_blank"]');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.shiftKey ||
-        event.altKey || event.metaKey || !navigator.onLine || !mobile.matches || link.hasAttribute("download") || link.dataset.previewBypass) return;
-    const url = new URL(link.href);
-    if (!["http:", "https:"].includes(url.protocol) || url.origin === location.origin ||
-        filePath.test(url.pathname) || url.searchParams.has("download")) return;
-    event.preventDefault();
-    void open(link);
-  });
-
-  async function restore() {
-    const state = history.state;
-    if (!state?.sheet || !/^\d{1,12}$/.test(String(state.storyId)) || Number(state.storyId) <= 0) return;
-    const id = Number(state.storyId);
-    if (state.alertStory) {
-      void openAlertStory(app, id, { restore: true });
-      return;
-    }
-    const row = app.querySelector('.story-list .story-title a[data-story-id="' + id + '"]');
-    const item = state.publisher ?? (row?.target === "_blank"
-      ? { url: row.href, title: row.textContent }
-      : await getItem(id).catch(() => null));
-    if (!isPublisherPreview(id)) return;
-    const url = getSafeUrl(item?.url);
-    if (url) {
-      void open(row?.href === url ? row : storyLink(id, url, item.title), true);
-    } else {
-      const link = storyLink(id, "https://news.ycombinator.com/item?id=" + id, item?.title || row?.textContent);
-      void open(link, true, { hnOnly: true, text: item?.text, returnFocus: row });
-    }
-  }
-  window.addEventListener("popstate", restore);
-  // Reloading or restoring a tab can start on an existing sheet history entry.
-  if (history.state?.sheet && (!history.state.alertStory || !new URL(location.href).searchParams.has("story"))) {
-    void restore();
-  }
 }

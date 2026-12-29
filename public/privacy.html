@@ -14,7 +14,7 @@
     <title>Privacy — HNx</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
     <script src="/theme-init.js?v=41"></script>
-    <link rel="stylesheet" href="/styles.css?v=54" />
+    <link rel="stylesheet" href="/styles.css?v=55" />
   </head>
   <body class="privacy-page">
     <main class="privacy-shell">
@@ -55,10 +55,9 @@
             <strong>Session-only theme.</strong> Light/dark mode is stored in
             <code>sessionStorage</code> for this tab only (so this page can match the app).
             It is not written to cookies or long-term local storage, and it clears when
-            the tab is closed. The same storage remembers recent article preview decisions for up to a day. Feed choice stays in memory, except as below.
+            the tab is closed. The same storage remembers recent article preview decisions for up to a day. Feed choice stays in memory.
           </li>
           <li>If you dismiss the iOS install hint, this browser remembers the dismissal in <code>localStorage</code>.</li>
-          <li>If you switch the WSJ tab between Top and New, this browser remembers the choice in <code>localStorage</code>.</li>
         </ul>
 
         <h2>No JavaScript</h2>
@@ -82,9 +81,7 @@
         <p>
           Our servers fetch public Hacker News data from the official HN Firebase API
           (stories, items, and progressive comment pages) so the browser does not need
-          a direct relationship with upstream hosts. For the WSJ tab, our servers fetch
-          The Wall Street Journal’s public RSS feeds and send your browser only headlines,
-          links, sections, and times. Opening a headline takes you to wsj.com.
+          a direct relationship with upstream hosts.
         </p>
         <p>
           Search sends your query and filters to our servers, which pass them to the
