@@ -1,5 +1,5 @@
 const { chromium, test, expect } = require("@playwright/test");
-const { pickHn } = require("./feeds.cjs");
+const { pickFeed } = require("./feeds.cjs");
 
 const article = "Field notes";
 const brief = "A short article";
@@ -38,7 +38,7 @@ test("bookmark controls, Undo, fallback, storage estimate, removal and clear", a
 
   await savedTab(page).click();
   await expect(page.getByText("Nothing saved yet. Tap the bookmark on any story.")).toBeVisible();
-  await pickHn(page, "Best");
+  await pickFeed(page, "Best");
   await control.click();
   await expect(row(page, article).getByText("Saving offline copy…")).toBeHidden();
   await bookmark(page, brief).click();
@@ -73,7 +73,7 @@ test("bookmark controls, Undo, fallback, storage estimate, removal and clear", a
   await row(page, brief).getByRole("button", { name: "Remove" }).click();
   await expect(savedTab(page)).toHaveText("Saved 0");
 
-  await pickHn(page, "Best");
+  await pickFeed(page, "Best");
   await control.click();
   await savedTab(page).click();
   await openReadyArticle(page);
@@ -111,9 +111,9 @@ test("a new app window loads stored feeds and a readable saved article with the 
   await page.goto("/");
   await expect(row(page, article)).toBeVisible();
   await workerControls(page);
-  await pickHn(page, "Top");
+  await pickFeed(page, "Top");
   await expect(page.locator(".story-list .story-title")).toHaveText([brief, article]);
-  await pickHn(page, "New");
+  await pickFeed(page, "New");
   await expect(page.locator(".story-list .story-title")).toHaveText([article]);
   await bookmark(page, article).click();
   await savedTab(page).click();
@@ -128,9 +128,9 @@ test("a new app window loads stored feeds and a readable saved article with the 
   await expect(banner(offline)).toBeVisible();
   await expect(page.isClosed()).toBe(true);
   await expect(offline.locator(".story-list .story-title")).toHaveText([article, brief]);
-  await pickHn(offline, "Top");
+  await pickFeed(offline, "Top");
   await expect(offline.locator(".story-list .story-title")).toHaveText([brief, article]);
-  await pickHn(offline, "New");
+  await pickFeed(offline, "New");
   await expect(offline.locator(".story-list .story-title")).toHaveText([article]);
   await savedTab(offline).click();
   await openReadyArticle(offline);
@@ -146,7 +146,7 @@ test("a new app window loads stored feeds and a readable saved article with the 
   await expect.poll(() => offline.evaluate(() => window.revokedImages)).toContain(src);
   await expect(row(offline, article).getByRole("link", { name: article, exact: true })).toBeFocused();
 
-  await pickHn(offline, "Best");
+  await pickFeed(offline, "Best");
   await row(offline, brief).getByRole("link", { name: brief, exact: true }).click();
   await expect(offline.getByText("You’re offline. Reconnect to open this link.")).toBeVisible();
   await context.setOffline(false);
@@ -260,7 +260,7 @@ test("a service worker update replaces old shell caches and preserves loaded fee
     });
     newer = true;
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["hnx-feed-v1", "shell-v16"]);
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["hnx-feed-v1", "shell-v17"]);
     await page.reload();
     await expect(page).toHaveTitle("HNx updated");
     await context.setOffline(true);

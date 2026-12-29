@@ -109,3 +109,17 @@ it("reads the story title before a later comment-stream failure", async () => {
   send.close();
   await assert.rejects(thread, /Comments unavailable/);
 });
+
+it("stores only the feed pages the app requests", async () => {
+  const { feedPageUrl, isFeedPage, normalizeTab } = await import("../public/modules/feed-cache.js");
+  const stored = (path) => isFeedPage(new URL(path, "https://hnx.example"));
+  assert.equal(feedPageUrl("top", 12, 30), "/api/stories?feed=top&offset=12&limit=30");
+  for (const feed of ["best", "top", "new"]) {
+    assert.ok(stored(feedPageUrl(feed, 0, 12)));
+    assert.ok(stored(feedPageUrl(feed, 42, 30)));
+  }
+  for (const path of ["/api/stories?feed=top&offset=0&limit=12&fresh=1", "/api/stories?feed=saved&offset=0&limit=12", "/api/stories?offset=0&limit=12", "/api/item?id=1"]) {
+    assert.equal(stored(path), false, path);
+  }
+  assert.deepEqual(["saved", "new", "other"].map(normalizeTab), ["saved", "new", "best"]);
+});

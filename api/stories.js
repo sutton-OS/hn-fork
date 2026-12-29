@@ -13,8 +13,6 @@ const {
   statusFromError,
   UPSTREAM,
 } = require("../lib/hn");
-const { WSJ_FEED_NAMES, sendWsjStories } = require("../lib/wsj-api");
-
 const { SEARCH_FEED_NAME, sendSearchStories } = require("../lib/search-api");
 
 const UA ="hnx-stories/1.0";
@@ -27,11 +25,6 @@ module.exports = async function handler(req, res) {
   }
 
   // Not its own function: the Vercel Hobby plan allows 12 per deployment, and all 12 are in use.
-  if (WSJ_FEED_NAMES.includes(getQueryString(req.query?.feed))) {
-    await sendWsjStories(req, res);
-    return;
-  }
-
   if (getQueryString(req.query?.feed) === SEARCH_FEED_NAME) {
     await sendSearchStories(req, res);
     return;

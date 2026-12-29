@@ -1,13 +1,13 @@
 import { FEED_BEST, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./modules/config.js";
 import { normalizeFeed, isInteractiveTarget } from "./modules/utils.js";
-import { wireNotificationStories, wirePreview } from "./modules/preview-entry.js";
+import { wireNotificationStories } from "./modules/preview-entry.js";
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=51";
-import { createUI } from "./modules/ui.js?v=51";
-import { createFeedView } from "./modules/feed.js?v=51";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=51";
+import { normalizeTab } from "./modules/feed-cache.js?v=52";
+import { createUI } from "./modules/ui.js?v=52";
+import { createFeedView } from "./modules/feed.js?v=52";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=52";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -15,7 +15,6 @@ import { createSavedView } from "./modules/saved-view.js";
 const app = document.getElementById("app");
 const banner = document.querySelector("[data-offline-banner]");
 app.classList.add("shell");
-wirePreview(app);
 let currentViewController = null;
 let story = null;
 let storyModule = null;
@@ -150,7 +149,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=51").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=52").catch((error) => {
     storyModule = null;
     throw error;
   });
