@@ -1,14 +1,14 @@
 :root {
   color-scheme: dark;
-  --dark-bg: #1d1d1b;
+  --dark-bg: #1e1d1d;
   --bg: var(--dark-bg);
   --surface: #191919;
-  --surface-hover: #2b2b2b;
+  --surface-hover: #2c2b2b;
   --border: rgba(255, 255, 255, 0.06);
-  --border-strong: #363634;
-  --text: #e5e5e3;
-  --text-2: #9b9b99;
-  --text-3: #757573;
+  --border-strong: #383836;
+  --text: #e6e5e3;
+  --text-2: #9f9e9d;
+  --text-3: #797877;
   --accent: #e0a458;
   --font-sans: "Geist", "Inter Tight", system-ui, sans-serif;
   --font-mono: "OpenMono", "JetBrains Mono", ui-monospace, monospace;
