@@ -92,7 +92,7 @@ function createTestServer({ isNewShell = () => false } = {}) {
       res.setHeader("content-type", `${types[path.extname(file)] || "application/octet-stream"}; charset=utf-8`);
       let content = fs.readFileSync(file);
       if (isNewShell()) {
-        if (relative === "sw.js") content = content.toString().replace('"shell-v18"', '"shell-v19"');
+        if (relative === "sw.js") content = content.toString().replace('"shell-v19"', '"shell-v20"');
         if (relative === "index.html") content = content.toString().replace("<title>HNx</title>", "<title>HNx updated</title>");
       }
       res.end(content);
