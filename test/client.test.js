@@ -111,10 +111,10 @@ it("reads the story title before a later comment-stream failure", async () => {
 });
 
 it("stores only the feed pages the app requests", async () => {
-  const { feedPageUrl, isFeedPage, normalizeTab } = await import("../public/modules/feed-cache.js");
+  const { NEWS_FEEDS, feedPageUrl, isFeedPage, isNewsFeed, isSearchFeed, normalizeTab, tabId } = await import("../public/modules/feed-cache.js");
   const stored = (path) => isFeedPage(new URL(path, "https://hnx.example"));
   assert.equal(feedPageUrl("top", 12, 30), "/api/stories?feed=top&offset=12&limit=30");
-  for (const feed of ["best", "top", "new"]) {
+  for (const feed of ["best", "top", "new", ...NEWS_FEEDS]) {
     assert.ok(stored(feedPageUrl(feed, 0, 12)));
     assert.ok(stored(feedPageUrl(feed, 42, 30)));
   }
@@ -122,4 +122,26 @@ it("stores only the feed pages the app requests", async () => {
     assert.equal(stored(path), false, path);
   }
   assert.deepEqual(["saved", "new", "other"].map(normalizeTab), ["saved", "new", "best"]);
+  assert.deepEqual(["news-tech", "news-search", "news-other"].map(normalizeTab), ["news-tech", "news-search", "best"]);
+  assert.deepEqual(["news-top", "news-search", "top", "search"].map(isNewsFeed), [true, true, false, false]);
+  assert.deepEqual(["news-top", "news-search", "top", "search"].map(isSearchFeed), [false, true, false, true]);
+  assert.notEqual(tabId("news-top"), tabId("top"));
+});
+
+it("lists the same news categories as the server", async () => {
+  const { NEWS_FEEDS } = await import("../public/modules/feed-cache.js");
+  assert.deepEqual(NEWS_FEEDS, require("../lib/news").NEWS_CATEGORIES.map((category) => `news-${category}`));
+});
+
+it("keeps the news query apart from the story search, and never stores it", async () => {
+  // Import the same version as feed-cache.js, so both use one copy of the module.
+  const source = require("node:fs").readFileSync(require.resolve("../public/modules/feed-cache.js"), "utf8");
+  const { getSearch, setNewsQuery, setSearch } = await import(`../public/modules/${source.match(/search\.js\?v=\d+/)[0]}`);
+  const { feedPageUrl, isFeedPage } = await import("../public/modules/feed-cache.js");
+  setSearch({ q: "rust" });
+  setNewsQuery("  rate  cut & more ");
+  const url = feedPageUrl("news-search", 0, 12);
+  assert.equal(url, "/api/stories?feed=news-search&offset=0&limit=12&q=rate+cut+%26+more");
+  assert.equal(isFeedPage(new URL(url, "https://hnx.example")), false);
+  assert.equal(getSearch().q, "rust");
 });

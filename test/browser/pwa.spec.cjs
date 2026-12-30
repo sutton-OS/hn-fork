@@ -60,7 +60,7 @@ test.describe("PWA installation", () => {
     }
     expect((await page.request.get("/sw.js")).headers()["cache-control"]).toBe("no-cache");
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/sw\.js$/);
-    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v19"]);
+    expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["hnx-feed-v1", "shell-v20"]);
     if (browserName === "chromium") {
       const devtools = await page.context().newCDPSession(page);
       expect((await devtools.send("Page.getAppManifest")).errors).toEqual([]);
@@ -124,7 +124,7 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
     const header = await topbar.boundingBox();
     const themeButton = await topbar.getByRole("button", { name: "Toggle theme" }).boundingBox();
     expect(themeButton.x + themeButton.width).toBeLessThanOrEqual(header.x + header.width - 16);
-    const lastTab = await topbar.getByRole("tab", { name: "New", exact: true }).boundingBox();
+    const lastTab = await topbar.getByRole("tab", { name: "News", exact: true }).boundingBox();
     const search = await topbar.getByRole("button", { name: "Search", exact: true }).boundingBox();
     const savedButton = await topbar.getByRole("button", { name: /^Saved/ }).boundingBox();
     const alerts = await topbar.getByRole("button", { name: "Alerts" }).boundingBox();
@@ -134,6 +134,23 @@ test("layout fits narrow screens and the sticky header respects safe areas", asy
     expect(search.y).toBe(savedButton.y);
     expect(search.y).toBe(alerts.y);
   }
+  await topbar.getByRole("tab", { name: "News", exact: true }).click();
+  const categories = topbar.getByRole("tablist", { name: "News category" });
+  await expect(page.locator(".story")).toHaveCount(12);
+  for (const width of [320, 360, 430, 1440]) {
+    await page.setViewportSize({ width, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const header = await topbar.boundingBox();
+    const news = await topbar.getByRole("tab", { name: "News", exact: true }).boundingBox();
+    const first = await categories.getByRole("tab", { name: "Top", exact: true }).boundingBox();
+    const last = await categories.getByRole("tab", { name: "Science", exact: true }).boundingBox();
+    expect(first.y).toBeGreaterThanOrEqual(news.y + news.height);
+    expect(last.y).toBe(first.y);
+    expect(last.x + last.width).toBeLessThanOrEqual(header.x + header.width - 16);
+  }
+  await topbar.getByRole("tab", { name: "Best", exact: true }).click();
+  await expect(categories).toHaveCount(0);
+  await expect(page.locator(".story")).toHaveCount(12);
   await page.evaluate(() => window.scrollTo(0, 200));
   expect((await topbar.boundingBox()).y).toBe(0);
   await expect(topbar).toHaveCSS("backdrop-filter", hasTouch ? "none" : "blur(12px)");

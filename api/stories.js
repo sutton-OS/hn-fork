@@ -14,6 +14,7 @@ const {
   UPSTREAM,
 } = require("../lib/hn");
 const { SEARCH_FEED_NAME, sendSearchStories } = require("../lib/search-api");
+const { isNewsFeed, sendNewsStories } = require("../lib/news-api");
 
 const UA ="hnx-stories/1.0";
 
@@ -24,7 +25,12 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // Not its own function: the Vercel Hobby plan allows 12 per deployment, and all 12 are in use.
+  // Not their own functions: the Vercel Hobby plan allows 12 per deployment, and all 12 are in use.
+  if (isNewsFeed(getQueryString(req.query?.feed))) {
+    await sendNewsStories(req, res);
+    return;
+  }
+
   if (getQueryString(req.query?.feed) === SEARCH_FEED_NAME) {
     await sendSearchStories(req, res);
     return;

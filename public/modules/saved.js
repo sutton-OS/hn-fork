@@ -1,4 +1,4 @@
-import { getItem } from "./api.js?v=52";
+import { getItem } from "./api.js?v=53";
 import { createTaskQueue, getDomain, getSafeUrl } from "./utils.js";
 import { bookmarkMetadata, createSavedStore } from "./saved-store.js";
 
@@ -6,6 +6,8 @@ const PREFIX = "hnx-saved-fallback:";
 const PERSIST_KEY = "hnx-saved-persist-requested";
 const CAP = 200;
 const NO_COPY = "no-offline-copy";
+/** News stories have negative IDs. The article reader looks stories up on Hacker News, so these have no offline copy. */
+const BOOKMARK_ONLY = "bookmark";
 
 function downloadError(error) {
   return error?.name === "QuotaExceededError"
@@ -98,7 +100,7 @@ export function createSavedStories() {
 
   function fallback(record, error) {
     if (!latest(record)) return "";
-    const bookmark = { ...record, status: NO_COPY, html: "", textLength: 0 };
+    const bookmark = { ...record, status: record.status === BOOKMARK_ONLY ? BOOKMARK_ONLY : NO_COPY, html: "", textLength: 0 };
     const full = error?.name === "QuotaExceededError";
     records.set(record.id, bookmarkMetadata(bookmark));
     fallbackIds.add(record.id);
@@ -238,22 +240,22 @@ export function createSavedStories() {
     });
 
     records.set(record.id, bookmarkMetadata(record));
-    startDownload(record, written);
+    if (record.status !== BOOKMARK_ONLY) startDownload(record, written);
     emit(record.id);
   }
 
   function save(story) {
     const id = Number(story.id);
-    if (!Number.isSafeInteger(id) || id <= 0 || records.has(id)) return;
+    const url = getSafeUrl(story.url) || "";
+    if (!Number.isSafeInteger(id) || id === 0 || (id < 0 && !url) || records.has(id)) return;
     if (records.size >= CAP && !window.confirm(`You have ${records.size} saved stories. Save another?`)) return;
 
     requestPersistence();
-    const url = getSafeUrl(story.url) || "";
     writeBookmark({
       id, title: story.title || "Untitled", url, domain: story.domain || getDomain(url) || "news.ycombinator.com",
       points: story.points ?? story.score ?? null, comments: story.comments ?? story.descendants ?? null,
       hnTime: story.hnTime ?? story.time ?? 0, savedAt: Date.now(), saveToken: crypto.randomUUID(),
-      status: "pending", byline: "", siteName: "", html: "", textLength: 0,
+      status: id < 0 ? BOOKMARK_ONLY : "pending", byline: "", siteName: "", html: "", textLength: 0,
     });
   }
 

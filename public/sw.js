@@ -1,13 +1,13 @@
 import "./modules/alert-device.js";
 import { FEED_CACHE } from "./modules/feed-cache.js";
 
-const STATIC_CACHE = "shell-v19";
+const STATIC_CACHE = "shell-v20";
 const STATIC_ASSETS = [
   "/index.html",
-  "/app.js?v=52",
-  "/prefetch.js?v=52",
+  "/app.js?v=53",
+  "/prefetch.js?v=53",
   "/theme-init.js?v=41",
-  "/styles.css?v=57",
+  "/styles.css?v=58",
   "/privacy.html",
   "/manifest.webmanifest",
   "/maskable-512x512.png",
@@ -25,23 +25,23 @@ const STATIC_ASSETS = [
   "/modules/alert-device.js",
   "/modules/alert-rules.js",
   "/modules/alerts.js",
-  "/modules/api.js?v=52",
-  "/modules/comments.js?v=52",
+  "/modules/api.js?v=53",
+  "/modules/comments.js?v=53",
   "/modules/config.js",
-  "/modules/feed-cache.js?v=52",
-  "/modules/feed.js?v=52",
+  "/modules/feed-cache.js?v=53",
+  "/modules/feed.js?v=53",
   "/modules/preview-entry.js",
   "/modules/preview.js",
   "/modules/pwa.js",
   "/modules/routing.js",
-  "/modules/search.js?v=52",
+  "/modules/search.js?v=53",
   "/modules/sanitize.js?v=41",
   "/modules/saved-store.js",
   "/modules/saved-view.js",
   "/modules/saved.js",
   "/modules/sheet.js",
-  "/modules/story.js?v=52",
-  "/modules/ui.js?v=52",
+  "/modules/story.js?v=53",
+  "/modules/ui.js?v=53",
   "/modules/utils.js",
 ];
 

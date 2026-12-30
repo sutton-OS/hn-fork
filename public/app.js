@@ -4,10 +4,10 @@ import { wireNotificationStories } from "./modules/preview-entry.js";
 import { wireAlerts } from "./modules/alerts.js";
 import { touchInput, wirePWA } from "./modules/pwa.js";
 import { parseRoute } from "./modules/routing.js";
-import { normalizeTab } from "./modules/feed-cache.js?v=52";
-import { createUI } from "./modules/ui.js?v=52";
-import { createFeedView } from "./modules/feed.js?v=52";
-import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=52";
+import { isSearchFeed, normalizeTab } from "./modules/feed-cache.js?v=53";
+import { createUI } from "./modules/ui.js?v=53";
+import { createFeedView } from "./modules/feed.js?v=53";
+import { startDiscussion, wireDiscussionPrefetch } from "./modules/api.js?v=53";
 
 import { createSavedStories } from "./modules/saved.js";
 import { createSavedView } from "./modules/saved-view.js";
@@ -135,7 +135,7 @@ function handleVisibilityChange() {
 
 function canRefreshList() {
   return !document.body.classList.contains("preview-open") && app.dataset.view === "list" &&
-    currentFeed !== FEED_SAVED && currentFeed !== FEED_SEARCH && navigator.onLine && !savedView.dialog.open;
+    currentFeed !== FEED_SAVED && !isSearchFeed(currentFeed) && navigator.onLine && !savedView.dialog.open;
 }
 
 // Coming back to the page must not lose the reader's place.
@@ -149,7 +149,7 @@ function refreshCurrentList() {
 }
 
 function loadStoryModule() {
-  storyModule ??= import("./modules/story.js?v=52").catch((error) => {
+  storyModule ??= import("./modules/story.js?v=53").catch((error) => {
     storyModule = null;
     throw error;
   });
