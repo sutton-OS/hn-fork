@@ -243,19 +243,42 @@ iframe {
   gap: 20px;
 }
 
-@media (max-width: 375px) {
-  .topbar-actions {
-    gap: 4px;
-  }
-}
-
-@media (max-width: 350px) {
+/* Four tabs and four icons share one line down to 320px. */
+@media (max-width: 430px) {
   .feed-picker {
     gap: 12px;
   }
 
   .topbar-actions {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 375px) {
+  .topbar {
+    column-gap: 8px;
+  }
+
+  .feed-picker {
+    gap: 9px;
+  }
+
+  .topbar-actions {
     gap: 0;
+  }
+}
+
+@media (max-width: 350px) {
+  .feed-picker {
+    gap: 6px;
+  }
+
+  .feed-picker .feed-option {
+    font-size: 13px;
+  }
+
+  .topbar-actions button {
+    width: 28px;
   }
 }
 
@@ -1632,8 +1655,19 @@ html:has(.preview-open) { overscroll-behavior: none; }
   padding: 4px 5px 8px;
 }
 
-.topbar-searchable {
+.topbar-searchable,
+.topbar-news {
   flex-wrap: wrap;
+}
+
+.news-picker {
+  flex: 0 0 100%;
+  gap: 16px;
+}
+
+/* The category row makes the header taller. */
+.topbar-news ~ #feed-panel .feed-update {
+  top: calc(116px + env(safe-area-inset-top));
 }
 
 .search-bar:not([hidden]) {

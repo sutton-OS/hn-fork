@@ -21,7 +21,26 @@ const offlineItems = [
   { id: 20, type: "story", title: "Field notes", time: now, score: 45, descendants: 8, url: "https://publisher.example/notes" },
   { id: 21, type: "story", title: "A short article", time: now, url: "https://publisher.example/short" },
 ];
-global.fetch = async url => ({
+// Each publisher feed has its own headlines. One WSJ story is also on NPR, and Google News carries a blocked publisher.
+const NEWS_WORDS = ["Harbor", "Orchard", "Glacier", "Violin", "Copper", "Lantern"];
+function newsFeed(url) {
+  if (url.host === "lobste.rs") {
+    return Response.json([{ title: "Writing a tiny compiler", url: "https://compiler.example/tiny", created_at: new Date(now * 1000).toISOString(),
+      score: 40, comment_count: 7, comments_url: "https://lobste.rs/s/tiny" }]);
+  }
+  const wsj = url.pathname.startsWith("/public/rss/") && !url.pathname.includes("mw_");
+  const site = wsj ? "www.wsj.com" : `${url.host.split(".").at(-2)}.example`;
+  const slug = (url.pathname + url.search).replace(/[^a-z0-9]/gi, "").slice(-18);
+  const query = url.searchParams.get("q");
+  const items = query ? [[`Report on ${query}`, `https://${site}/found`]]
+    : NEWS_WORDS.map((word, index) => [`${word} ${slug}${index}`, `https://${site}/story/${slug}-${index}`]);
+  if (/RSSUSnews|\/1001\//.test(url.pathname)) items.unshift(["Mountain railway reopens after winter repairs", `https://${site}/story/railway`]);
+  if (url.host === "news.google.com") items.unshift(["Blocked publisher headline - BBC", "https://news.google.com/rss/articles/blocked", "BBC", "https://www.bbc.com"]);
+  return new Response(`<rss><channel>${items.map(([title, link, name, home]) => `<item><title>${title}</title><link>${link}</link>
+    <pubDate>${new Date((now - 3600) * 1000).toUTCString()}</pubDate>${name ? `<source url="${home}">${name}</source>` : ""}</item>`).join("")}</channel></rss>`);
+}
+const isHN = url => new URL(url).host === "hacker-news.firebaseio.com";
+global.fetch = async url => !isHN(url) ? newsFeed(new URL(url)) : ({
   ok: true,
   json: async () => {
     const offline = fixtures.getStore();
@@ -92,7 +111,7 @@ function createTestServer({ isNewShell = () => false } = {}) {
       res.setHeader("content-type", `${types[path.extname(file)] || "application/octet-stream"}; charset=utf-8`);
       let content = fs.readFileSync(file);
       if (isNewShell()) {
-        if (relative === "sw.js") content = content.toString().replace('"shell-v19"', '"shell-v20"');
+        if (relative === "sw.js") content = content.toString().replace('"shell-v20"', '"shell-v21"');
         if (relative === "index.html") content = content.toString().replace("<title>HNx</title>", "<title>HNx updated</title>");
       }
       res.end(content);

@@ -1,26 +1,47 @@
 import { FEEDS, FEED_SAVED, FEED_SEARCH } from "./config.js";
-import { tabId } from "./feed-cache.js?v=52";
+import { FEED_NEWS_SEARCH, NEWS_FEEDS, isNewsFeed, tabId } from "./feed-cache.js?v=53";
 import {
-  SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getSearch, setSearch,
-} from "./search.js?v=52";
+  SEARCH_RANGES, SEARCH_SORTS, SEARCH_POINTS, SEARCH_COMMENTS, getNewsQuery, getSearch, setNewsQuery, setSearch,
+} from "./search.js?v=53";
 import { escapeHTML } from "./utils.js";
 
 const feedLabels = { best: "Best", top: "Top", new: "New" };
+const newsLabels = {
+  "news-top": "Top", "news-tech": "Tech", "news-world": "World", "news-business": "Business", "news-science": "Science",
+};
 
 export function createUI({ app, getCurrentFeed, setFeed, saved }) {
-  function feedTabs() {
-    const current = getCurrentFeed();
+  /** The News tab returns to the category last read. */
+  let newsFeed = NEWS_FEEDS[0];
+
+  function tablist(label, tabs, className = "") {
     // Saved and Search have no tab here, so the first one stays reachable.
-    const reachable = FEEDS.includes(current) ? current : FEEDS[0];
+    const reachable = tabs.find(({ selected }) => selected) || tabs[0];
     return `
-      <div class="feed-picker" role="tablist" aria-label="Story feed" data-feed-picker>
-        ${FEEDS.map(feed => `
-          <button class="feed-option" type="button" role="tab" id="${tabId(feed)}"
-            aria-controls="feed-panel" aria-selected="${feed === current}" data-feed-option="${feed}"
-            tabindex="${feed === reachable ? 0 : -1}">${feedLabels[feed]}</button>
+      <div class="feed-picker${className}" role="tablist" aria-label="${label}" data-feed-picker>
+        ${tabs.map((tab) => `
+          <button class="feed-option" type="button" role="tab" id="${tab.id}"
+            aria-controls="feed-panel" aria-selected="${tab.selected}" data-feed-option="${tab.feed}"
+            tabindex="${tab === reachable ? 0 : -1}">${tab.label}</button>
         `).join("")}
       </div>
     `;
+  }
+
+  function feedTabs() {
+    const current = getCurrentFeed();
+    if (NEWS_FEEDS.includes(current)) newsFeed = current;
+    return tablist("Story feed", [
+      ...FEEDS.map((feed) => ({ feed, id: tabId(feed), label: feedLabels[feed], selected: feed === current })),
+      { feed: newsFeed, id: "feed-tab-news", label: "News", selected: isNewsFeed(current) },
+    ]);
+  }
+
+  function newsTabs() {
+    const current = getCurrentFeed();
+    return tablist("News category", NEWS_FEEDS.map((feed) => (
+      { feed, id: tabId(feed), label: newsLabels[feed], selected: feed === current }
+    )), " news-picker");
   }
 
   function savedButton() {
@@ -42,6 +63,18 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
 
   /** The query box and filters, shown above the list on the Search view. */
   function searchForm() {
+    if (getCurrentFeed() === FEED_NEWS_SEARCH) {
+      return `
+        <form class="search-form" role="search" data-search-form>
+          <div class="search-row">
+            <input class="search-input" type="search" name="q" value="${escapeHTML(getNewsQuery())}" maxlength="200"
+              placeholder="Search news headlines" aria-label="Search news"
+              autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <button class="btn" type="submit">Search</button>
+          </div>
+        </form>
+      `;
+    }
     if (getCurrentFeed() !== FEED_SEARCH) return "";
     const search = getSearch();
     const field = (name, label, choices) => `
@@ -84,6 +117,14 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
   }
 
   function wireSearchForm(form) {
+    if (getCurrentFeed() === FEED_NEWS_SEARCH) {
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        setNewsQuery(form.elements.q.value);
+        setFeed(FEED_NEWS_SEARCH);
+      });
+      return;
+    }
     const custom = form.querySelector("[data-search-custom]");
     const dateError = form.querySelector("#search-date-error");
     const showDateError = (message = "") => {
@@ -128,8 +169,14 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
     // Enter with nothing typed still opens Search, to reach its filters.
     bar?.addEventListener("submit", (event) => {
       event.preventDefault();
-      setSearch({ q: event.currentTarget.elements.q.value });
-      setFeed(FEED_SEARCH);
+      const q = event.currentTarget.elements.q.value;
+      if (isNewsFeed(getCurrentFeed())) {
+        setNewsQuery(q);
+        setFeed(FEED_NEWS_SEARCH);
+      } else {
+        setSearch({ q });
+        setFeed(FEED_SEARCH);
+      }
       app.querySelector("[data-search-form] .search-input")?.focus({ preventScroll: true });
     });
 
@@ -140,9 +187,10 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
       if (hadFocus) document.getElementById(button.id)?.focus({ preventScroll: true });
     });
 
-    const picker = root.querySelector("[data-feed-picker]");
-    if (!picker) return;
+    root.querySelectorAll("[data-feed-picker]").forEach(wirePicker);
+  }
 
+  function wirePicker(picker) {
     picker.addEventListener("click", (event) => {
       const tab = event.target.closest("[data-feed-option]");
       if (!tab || tab.dataset.feedOption === getCurrentFeed()) return;
@@ -190,11 +238,14 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
 
   function topbar(content = "") {
     const isFeed = !content.trim();
-    const hasSearchBar = isFeed && FEEDS.includes(getCurrentFeed());
+    const current = getCurrentFeed();
+    const isNews = isFeed && isNewsFeed(current);
+    const hasSearchBar = isFeed && (FEEDS.includes(current) || NEWS_FEEDS.includes(current));
+    const searchLabel = isNews ? "Search news" : "Search stories";
     const leftContent = content.trim() || feedTabs();
 
     return `
-      <header class="topbar${hasSearchBar ? " topbar-searchable" : ""}">
+      <header class="topbar${hasSearchBar ? " topbar-searchable" : ""}${isNews ? " topbar-news" : ""}">
         <div class="topbar-start">${leftContent}</div>
         <div class="topbar-actions">
           ${hasSearchBar ? `
@@ -231,10 +282,11 @@ export function createUI({ app, getCurrentFeed, setFeed, saved }) {
             </svg>
           </button>
         </div>
+        ${isNews ? newsTabs() : ""}
         ${hasSearchBar ? `
           <form class="search-bar" id="feed-search-bar" role="search" data-search-bar hidden>
-            <input class="search-input" type="search" name="q" maxlength="200" placeholder="Search stories from any date"
-              aria-label="Search stories" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <input class="search-input" type="search" name="q" maxlength="200" placeholder="${isNews ? "Search news headlines" : "Search stories from any date"}"
+              aria-label="${searchLabel}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
           </form>
         ` : ""}
       </header>

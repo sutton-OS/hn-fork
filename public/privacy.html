@@ -14,7 +14,7 @@
     <title>Privacy — HNx</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
     <script src="/theme-init.js?v=41"></script>
-    <link rel="stylesheet" href="/styles.css?v=57" />
+    <link rel="stylesheet" href="/styles.css?v=58" />
   </head>
   <body class="privacy-page">
     <main class="privacy-shell">
@@ -41,7 +41,7 @@
 
       <article class="privacy-content">
         <p>
-          HNx is a lightweight Hacker News reader built to stay out of your way —
+          HNx is a lightweight Hacker News and news headline reader built to stay out of your way —
           and out of your data.
         </p>
 
@@ -84,10 +84,21 @@
           a direct relationship with upstream hosts.
         </p>
         <p>
+          For the News tab, our servers fetch public feeds from news publishers, Google News,
+          and Lobsters, and send your browser only headlines, links, publishers, times, and
+          comment counts. Opening a headline takes you to the publisher, in some cases through a
+          Google News link.
+        </p>
+        <p>
           Search sends your query and filters to our servers, which pass them to the
           public Algolia Hacker News Search service and return the matching stories.
           Algolia sees our server’s address, never yours. Searches are not stored or
           cached, and the query lives only in the open page.
+        </p>
+        <p>
+          Search on the News tab sends your query to our servers. If few headlines match, they
+          pass it to Google News, which sees our server’s address, never yours. Our server keeps
+          the query and its results in memory for about two minutes, without any link to you.
         </p>
 
         <h2>Saved stories and offline reading</h2>
@@ -97,9 +108,10 @@
           interface and recently loaded feed pages on this device for offline use.
         </p>
         <p>
-          When you save an article, HNx requests the public article and up to eight images
+          When you save an article from Hacker News, HNx requests the public article and up to eight images
           from their publishers on your behalf. Those requests carry no browser cookies
           or authorization headers. Your browser sends the Hacker News story ID to HNx, which looks up the article URL.
+          Stories saved from the News tab are bookmarks only, so nothing is requested for them.
         </p>
 
         <h2>What the host may see</h2>

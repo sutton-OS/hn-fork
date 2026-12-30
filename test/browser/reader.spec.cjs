@@ -20,11 +20,11 @@ test("feed, discussion, back navigation, and native keyboard controls", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(theme).toHaveAttribute("aria-pressed", "true");
   const tab = name => page.getByRole("tab", { name, exact: true });
-  await expect(page.getByRole("tab")).toHaveText(["Best", "Top", "New"]);
+  await expect(page.getByRole("tab")).toHaveText(["Best", "Top", "New", "News"]);
   await expect(tab("Best")).toHaveAttribute("aria-selected", "true");
   await tab("Best").focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(tab("New")).toBeFocused();
+  await expect(tab("News")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(tab("Top")).toBeFocused();

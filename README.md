@@ -1,13 +1,13 @@
 # HNx
 
-Lightweight vanilla JS/CSS Hacker News client, built with a privacy-first browser surface.
+Lightweight vanilla JS/CSS Hacker News client with a separate news feed, built with a privacy-first browser surface.
 
 ## Privacy posture
 
 - **No accounts, cookies, analytics, or ads**
 - **Optional push alerts** use a per-browser subscription and server-side rules that can be deleted from the Alerts panel
 - **Self-hosted fonts** (no Google Fonts)
-- **Browser → first party only** for HN and search data (`/api/*`)
+- **Browser → first party only** for HN, news, and search data (`/api/*`)
 - **Publisher favicons** in the full app come from Google’s favicon service with no referrer
 - **Vendored DOMPurify** for comment/HTML sanitization (no CDN)
 - **Strict security headers** (CSP, HSTS, Referrer-Policy, Permissions-Policy, COOP/CORP)
@@ -24,6 +24,7 @@ Lightweight vanilla JS/CSS Hacker News client, built with a privacy-first browse
 - `public/modules/` — native ES modules for routing, API/cache, feeds, stories, comments, shared UI, and sanitization
 - `api/` — Vercel serverless endpoints for HN data, previews, and push alerts
 - `lib/hn.js` — shared HN fetch/normalize helpers for API routes
+- `lib/news.js`, `lib/news-api.js` — news sources, feed parsing, ranking, and search
 - `lib/html.js` — HTML escaping, parser-based `sanitize-html` sanitizer, and plain-reader layout helpers
 - `test/` — unit/API regression tests and desktop/mobile Playwright tests
 
@@ -103,9 +104,19 @@ On Best, Top, or New, tap the magnifier next to the alerts bell or press `/` to 
 
 Custom dates follow the reader’s local calendar. The app sends optional `fromTs` and `beforeTs` bounds in Unix seconds. Results include the start of the first day and stop before the start of the day after the last. Clients that only send `from` and `to` use UTC dates.
 
+## News
+
+The **News** tab lists headlines from publishers' public feeds in five categories: Top, Tech, World, Business, and Science. `NEWS_SOURCES` in `lib/news.js` holds the sources, which include WSJ, NYT, NPR, The Guardian, and Google News. Stories from BBC and Hacker News are left out, also when an aggregator such as Google News or Lobsters carries them (`BLOCKED_DOMAINS`).
+
+`GET /api/stories?feed=news-top` (or `news-tech`, `news-world`, `news-business`, `news-science`) serves it from the stories function, because the Vercel Hobby plan's 12 functions are all in use. Copies of a story from several outlets are merged. Stories rank by their place in each feed, how many outlets carry them, and age. News stories have negative IDs, so they never match a Hacker News item. Each instance keeps a category for five minutes, and a source that fails is covered by its last good copy for up to an hour.
+
+Search on the News tab uses `GET /api/stories?feed=news-search&q=…`. It looks through the loaded categories, and adds results from Google News when fewer than 12 headlines match. It shares the search limit of 30 a minute, and the instance keeps the results for two minutes.
+
+News stories can be saved as bookmarks. They open the publisher, and have no offline copy.
+
 ## Saved and offline
 
-Use the bookmark button on a feed story and open it from **Saved**. After the service worker installs, recently visited feed pages and saved copies are available offline. Saved text and images live in IndexedDB. Removing a bookmark deletes its copy. The Saved footer shows the browser’s estimated storage usage for the HNx origin.
+Use the bookmark button on a Hacker News story and open it from **Saved**. After the service worker installs, recently visited feed pages and saved copies are available offline. Saved text and images live in IndexedDB. Removing a bookmark deletes its copy. The Saved footer shows the browser’s estimated storage usage for the HNx origin.
 
 The offline Reader retrieves the article and up to eight images in one request using its HN item ID. Bump the `shell-vN` constant in `public/sw.js` and update the asset list when releasing shell changes.
 

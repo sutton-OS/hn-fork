@@ -1,7 +1,7 @@
 import { PAGE_SIZE, INITIAL_PAGE_SIZE, FEED_SAVED, FEED_SEARCH, LIST_VISIBLE_REFRESH_AFTER_MS } from "./config.js";
-import { hasSearch } from "./search.js?v=52";
-import { getStories, getRecentStories, getItem } from "./api.js?v=52";
-import { tabId } from "./feed-cache.js?v=52";
+import { getNewsQuery, hasSearch } from "./search.js?v=53";
+import { getStories, getRecentStories, getItem } from "./api.js?v=53";
+import { FEED_NEWS_SEARCH, isSearchFeed, tabId } from "./feed-cache.js?v=53";
 import { touchInput } from "./pwa.js";
 import { navigateTo } from "./routing.js";
 import { escapeHTML, getDomain, getSafeUrl, timeAgo, createElementFromHTML, isAbortError, isInteractiveTarget } from "./utils.js";
@@ -204,6 +204,8 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
   function openSelectedDiscussion() {
     const storyId = getSelectedStoryId();
     if (!storyId) {
+      // Some news stories have comments on another site.
+      getListStoryElements()[selectedStoryIndex]?.querySelector(".story-comments-link")?.click();
       return;
     }
     if (!navigator.onLine) {
@@ -400,7 +402,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
         saved.remove(id);
       } else if (event.target.closest("[data-retry-saved]")) {
         saved.retry(id);
-      } else if (title && (getCurrentFeed() === FEED_SAVED || (!navigator.onLine && saved.get(id)))) {
+      } else if (title && id > 0 && (getCurrentFeed() === FEED_SAVED || (!navigator.onLine && saved.get(id)))) {
         event.preventDefault();
         savedView.open(id, title);
       }
@@ -518,7 +520,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
         <button class="btn" type="button" data-list-retry hidden>Retry loading stories</button>
         <div data-list-sentinel aria-hidden="true"></div>
       `;
-      const searchResults = feedName === FEED_SEARCH ? app.querySelector("[data-search-results]") : null;
+      const searchResults = isSearchFeed(feedName) ? app.querySelector(`[data-search-results="${feedName}"]`) : null;
       if (searchResults) {
         // Keep the active control, including the segment of a native date field.
         searchResults.innerHTML = results;
@@ -526,10 +528,10 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
         app.innerHTML = `
           <section class="list-pane">
             ${topbar()}
-            <div id="feed-panel" role="tabpanel" ${feedName === FEED_SEARCH ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`}>
+            <div id="feed-panel" role="tabpanel" ${isSearchFeed(feedName) ? 'aria-label="Search results"' : `aria-labelledby="${tabId(feedName)}"`}>
               <div class="pull-indicator" aria-hidden="true"></div>
               ${searchForm()}
-              ${feedName === FEED_SEARCH ? `<div data-search-results>${results}</div>` : results}
+              ${isSearchFeed(feedName) ? `<div data-search-results="${feedName}">${results}</div>` : results}
             </div>
           </section>
         `;
@@ -555,10 +557,12 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
       };
 
       // Nothing to look up until the first search.
-      if (feedName === FEED_SEARCH && !hasSearch()) {
+      if (feedName === FEED_NEWS_SEARCH ? !getNewsQuery() : feedName === FEED_SEARCH && !hasSearch()) {
         activeList = { controller, pane: app.firstElementChild, lookup: () => null, canPark: () => false };
         busyArea.removeAttribute("aria-busy");
-        setListStatus("Search Hacker News stories from any date. Show HN and Ask HN are left out.");
+        setListStatus(feedName === FEED_NEWS_SEARCH
+          ? "Search headlines from the News tabs. If few match, results from Google News are added."
+          : "Search Hacker News stories from any date. Show HN and Ask HN are left out.");
         return;
       }
 
@@ -789,7 +793,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
           finishRestoringScroll();
           refreshRowActions();
           requestNextBatchIfNeeded();
-          if (feedName !== FEED_SEARCH && Date.now() - checkedAt >= LIST_VISIBLE_REFRESH_AFTER_MS) void refresh();
+          if (!isSearchFeed(feedName) && Date.now() - checkedAt >= LIST_VISIBLE_REFRESH_AFTER_MS) void refresh();
         },
       };
 
@@ -921,7 +925,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
           if (!batchStories.length) {
             if (hasMore) return;
             teardownInfiniteLoading();
-            const emptyMessage = feedName === FEED_SEARCH ? "No stories match this search." : "No stories available.";
+            const emptyMessage = isSearchFeed(feedName) ? "No stories match this search." : "No stories available.";
             setListStatus(seenStoryIds.size ? "" : emptyMessage);
             return;
           }
@@ -1029,10 +1033,22 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
   function storyAge(story) {
     const time = story.hnTime ?? story.time;
     // Search reaches back years, where "9y ago" is too vague to tell stories apart.
-    if (getCurrentFeed() === FEED_SEARCH && time && Date.now() / 1000 - time > 30 * 86400) {
+    if (isSearchFeed(getCurrentFeed()) && time && Date.now() / 1000 - time > 30 * 86400) {
       return new Date(time * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
     }
     return `${timeAgo(time)} ago`;
+  }
+
+  /** How many outlets carry a news story, and a link to its comments when the source has them. */
+  function newsDetails(story, storyTitle) {
+    const commentsUrl = getSafeUrl(story.commentsUrl);
+    const parts = [
+      story.sourceCount > 1 ? `<span>${Number(story.sourceCount)} sources</span>` : "",
+      commentsUrl ? `<a class="story-comments-link" href="${escapeHTML(commentsUrl)}" target="_blank" rel="noopener noreferrer"
+        data-online-link aria-label="comments on ${storyTitle}">${story.comments === 1 ? "1 comment" : story.comments > 1 ? `${Number(story.comments)} comments` : "comments"}</a>` : "",
+    ];
+    return parts.filter(Boolean).map((part) =>
+      `<span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> ${part}</span>`).join("");
   }
 
   function renderStoryRow(story, index, { savedRow = false } = {}) {
@@ -1041,14 +1057,17 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
     }
 
     const storyId = Number(story.id);
+    const isNews = storyId < 0;
     const domain = (story.domain || getDomain(story.url) || "news.ycombinator.com").toLowerCase();
     const safeUrl = getSafeUrl(story.url);
     const discussionPath = Number.isInteger(storyId) && storyId > 0 ? `#/item/${storyId}` : "#/";
-    const storyUrl = savedRow ? "#reader-title" : safeUrl || discussionPath;
+    // A saved news story has no offline copy to read, so it opens the publisher.
+    const opensReader = savedRow && !isNews;
+    const storyUrl = opensReader ? "#reader-title" : safeUrl || discussionPath;
     const storyTitleRaw = story.title || "Untitled";
     const storyTitle = escapeHTML(storyTitleRaw);
     const escapedStoryUrl = escapeHTML(storyUrl);
-    const isExternal = !savedRow && Boolean(safeUrl);
+    const isExternal = !opensReader && Boolean(safeUrl);
     const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
     const age = storyAge(story);
     // Search results show how much a story drew, since the filters work on it.
@@ -1058,7 +1077,7 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
       <a
         href="${escapedStoryUrl}"
         ${isExternal ? 'target="_blank" rel="noopener noreferrer"' : ""}
-        ${savedRow ? 'aria-haspopup="dialog"' : "data-online-link"}
+        ${opensReader ? 'aria-haspopup="dialog"' : "data-online-link"}
         data-story-id="${storyId}"
       >${storyTitle}</a>
     `;
@@ -1077,17 +1096,17 @@ export function createFeedView({ app, ui, getCurrentFeed, setViewController, isC
             </span>
             ${showCounts ? `<span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> ${story.points} points</span>` : ""}
             <span class="meta-part"><span class="meta-divider" aria-hidden="true">·</span> <span data-story-age>${age}</span></span>
-            <span class="meta-part">
+            ${isNews ? newsDetails(story, storyTitle) : `<span class="meta-part">
               <span class="meta-divider" aria-hidden="true">·</span>
               <a class="story-comments-link" href="${escapeHTML(discussionPath)}" data-online-link aria-label="comments on ${storyTitle}">${showCounts ? `${story.comments} comments` : "comments"}</a>
-            </span>
+            </span>`}
           </div>
           <div class="story-save-actions">
             ${savedView.bookmark(storyId)}
             ${savedRow ? savedView.overflow(storyTitleRaw) : ""}
           </div>
         </div>
-        ${savedView.rowStatus()}
+        ${isNews ? "" : savedView.rowStatus()}
       </li>
     `;
   }

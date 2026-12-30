@@ -16,6 +16,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const allowed = (options, value, fallback) => (options.some(([option]) => String(option) === String(value)) ? String(value) : fallback);
 
 let state = { ...DEFAULTS };
+/** News has its own query, so searching there leaves a Hacker News search as it was. */
+let newsQuery = "";
+
+const cleanQuery = (value) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+
+export const getNewsQuery = () => newsQuery;
+export const setNewsQuery = (value) => { newsQuery = cleanQuery(value); };
 
 /** Use local calendar midnight, including on days with a clock change. */
 function localDayStart(day, dayOffset = 0) {
@@ -41,7 +48,7 @@ export function setSearch(next = {}) {
   if (start !== null && end !== null && start >= end) return false;
 
   state = {
-    q: String(next.q ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
+    q: cleanQuery(next.q),
     range,
     from,
     to,
